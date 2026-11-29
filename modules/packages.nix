@@ -183,7 +183,8 @@
     wget                                                          # Утилита для загрузки файлов из интернета
     authenticator                                                 # Приложение для двухфакторной аутентификации (TOTP, HOTP), например, для аккаунтов Google, GitHub и т.д.
     parabolic                                                     # Загрузчик видео/аудио с YouTube (альтернатива yt-dlp)
-    (vesktop.override { withSystemVencord = false; })             # Голосовой/текстовый чат (альтернатиивный discord клиент в котором открываются видео ролики)
+#     (vesktop.override { withSystemVencord = false; })             # Голосовой/текстовый чат (альтернатиивный discord клиент в котором открываются видео ролики)
+    (vesktop.override { withSystemVencord = true; })              # Vencord из nixpkgs: не качается рантаймом, переживает апгрейды
     telegram-desktop                                              # Мессенджер Telegram
     zapzap                                                        # Вотсап клииент
     lucerno-packages.teamspeak                                    # Голосовой чат Тимспик
