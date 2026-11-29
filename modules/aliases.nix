@@ -78,9 +78,9 @@
       cat = "bat --paging=never";                                # bat с подсветкой, но БЕЗ pager (чтобы вести себя как cat)
 
       # ========== Пользовательские скрипты ==========
-      relic-up = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/update-relic.sh";
-      promt = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/generate-prompt.sh";
-      amnezia-up = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/amnezia-update.sh";
+      relic-up = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/update-relic.sh";      # Обновление плагина relic
+      promt = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/generate-prompt.sh";      # Генерация промта конфига
+      amnezia-up = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/amnezia-update.sh";  # Замена сервера в Amnezia
 
       # ========== Список всех музыкальных плагинов ==========
       plugins = ''

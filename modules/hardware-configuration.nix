@@ -116,7 +116,7 @@ in
   zramSwap = {
     enable = true;                                                          # Включить сжатие оперативной памяти в ZRAM (используется как подкачка)
     memoryPercent = 25;                                                     # Размер zram-устройства в процентах от общего объёма RAM (1/4 = 25%)
-    algorithm = "zstd";                                                     # Алгоритм сжатия (zstd – сжатие ~2.5:1 – 4:1, умеренная скорость)
+    algorithm = "zstd";                                                     # Алгоритм сжатия (zstd – сжатие ~2.5:1 – 4:1)
     priority = 60;                                                          # Приоритет использования zram-устройства (чем выше, тем предпочтительнее)
   };
 
@@ -152,15 +152,7 @@ in
     nvidia = {
       open = true;                                                          # Использовать открытые модули
       modesetting.enable = true;                                            # Обязательно для Wayland
-      package = config.boot.kernelPackages.nvidiaPackages.latest;           # Стабильный nvidia драйвер (НЕ работает с ядром 7.3)
-#       package = config.boot.kernelPackages.nvidiaPackages.mkDriver {        # ДРАЙВЕР 595.99.02 (работает с ядром 7.3)
-#         version = "595.99.02";
-#         sha256_64bit = "sha256-6HR3lYv3YwcFSTJL1a1slI66btIQ5EAFs+/4SUD24ew=";
-#         sha256_aarch64 = "sha256-CCqHZTN2KNOZ4yZp2rDcuRJp9pHfRw47k4m4dWnS/2w=";
-#         openSha256 = "sha256-T36x/jx8yQ8l3LFp1rZIrTfcSwbGy8YSAvXOUSptpb4=";
-#         settingsSha256 = "sha256-GYCcnxfKPrTCrsmd25sMyzfC5cqJQJx0c31haooyTYM=";
-#         persistencedSha256 = "sha256-VyKtF/HdHPQrHHK6opSO69M72LmnGZtauuchj9uuje8=";
-#       };
+      package = config.boot.kernelPackages.nvidiaPackages.latest;           # Стабильный nvidia драйвер
     };
     ksm.enable = false;                                                     # Kernel Same‑page Merging – отключено (нужно только для виртуализации)
     xone.enable = true;                                                     # Включить поддержку беспроводных геймпадов Xbox (через официальный драйвер xone)
@@ -218,8 +210,8 @@ in
       "irqaffinity=0"                                                       # Перенаправить все аппаратные прерывания на ядро 0
       "nowatchdog"                                                          # Отключить сторожевые таймеры (watchdog)
       "rd.systemd.show_status=auto"                                         # Управляет выводом статуса systemd в initrd: показывает только ошибки и важные события. Значение auto — systemd сам решает, когда показывать статус
-      "rd.udev.log_priority=3"                                              # Устанавливает уровень логирования для udev в initrd (3 = ошибки). Уменьшает шум от udev.
-      "usbcore.quirks=07fd:0008:q"                                          # MOTU M4: не читать строковые дескрипторы config/interface (устройство их отдаёт некорректно)
+      "rd.udev.log_priority=3"                                              # Устанавливает уровень логирования для udev в initrd (3 = ошибки). Уменьшает шум от udev
+      "usbcore.quirks=07fd:0008:q"                                          # MOTU M4: не читать строковые дескрипторы config/interface (звуковуха отдаёт некорректно)
     # "threadirqs"                                                          # Превратить все прерывания в потоки (улучшает отзывчивость при аудио) создает проблемы у звуковухи, там жесткие тайминги!
     # "preempt=full"                                                        # Полная вытесняемость ядра (снижает задержки, полезно для реального времени) создает проблемы у звуковухи, там жесткие тайминги!
     ];
