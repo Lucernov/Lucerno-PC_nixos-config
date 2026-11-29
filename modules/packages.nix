@@ -221,7 +221,8 @@
     planify                                                       # Менеджер задач и проектов (GTK, синхронизация с Todoist, Nextcloud)
 
     # ИГРЫ
-    lucerno-packages.minion                                       # Менеджер аддонов для TESO
+    minion                                                        # Менеджер аддонов для TESO
+#     lucerno-packages.minion                                       # Менеджер аддонов для TESO
     lucerno-packages.noita-save-manager                           # Менеджер сохранений для Noita
     (bottles.override { removeWarningPopup = true; })             # Запуск Windows-приложений через Wine (без всплывающих предупреждений)
     goverlay                                                      # Оверлей для мониторинга системы и FPS (MangoHud, vkBasalt)

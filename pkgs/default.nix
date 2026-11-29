@@ -58,6 +58,6 @@ in
     krita-vision-tools = pkgs.callPackage ./pkg_krita-vision-tools.nix { };
 
     # ====== Временный патч для Minion ======
-    minion = pkgs.callPackage ./pkg_minion.nix { };
+#     minion = pkgs.callPackage ./pkg_minion.nix { };
   };
 }
