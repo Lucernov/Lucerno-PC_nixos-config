@@ -27,11 +27,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795946707,
-        "narHash": "sha256-IJVSx3V7p62qWARL5kdfA9tj8Cm3CANGDytJnH2Hd5s=",
+        "lastModified": 1796033139,
+        "narHash": "sha256-yDqE8mUKxpUNE57kPMJ1Obz+6kRZaYKdzvLkD6r9fOo=",
         "owner": "devitek",
         "repo": "artcraft-nixos",
-        "rev": "40a88e2e12fd32d90b3724f0142469c0feacf9ea",
+        "rev": "442c48107a8fe1d6aecea60c35f06c4af321757e",
         "type": "github"
       },
       "original": {
@@ -370,11 +370,11 @@
     },
     "nixpkgs_3": {
       "locked": {
-        "lastModified": 1795745122,
-        "narHash": "sha256-Gja9/QSid9d+cZFxkfouWo1V75Sm04sSFXQ9ZpwERXs=",
+        "lastModified": 1795963614,
+        "narHash": "sha256-n1a5xx+EsopmJXtW7iCKm/ZdWxndx4FJT8ZFpGbvkXo=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "2ced669bc364aaadc953d5891c0d3edb6f521a00",
+        "rev": "9aa1957a97793db1ac0df0b9f6a9d1da286a24f9",
         "type": "github"
       },
       "original": {
