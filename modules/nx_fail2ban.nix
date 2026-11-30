@@ -7,12 +7,12 @@
 # ВАЖНО: действие nftables-set ссылается на набор addr-set-banned
 # из nx_nftables.nix. Если переименуете набор — поправьте здесь.
 
-_ :
+{ config, ... }:
 
 {
   # ========== Настройка Fail2ban ==========
   services.fail2ban = {
-    enable = true;                                                      # Включить демон fail2ban
+    enable = false;                                                      # Сейччас отключено (порты закрыты, банить некого)
     daemonSettings = {
       DEFAULT = {
         loglevel = "INFO";                                              # Уровень логирования
@@ -21,7 +21,8 @@ _ :
     ignoreIP = [                                                        # IP-адреса, которые никогда не блокируются
       "127.0.0.1/8"                                                     # Локальный хост
       "::1"                                                             # Локальный хост IPv6
-      "192.168.0.0/24"                                                  # Локальная сеть (ПРОВЕРИТЬ свою подсеть: ip -4 addr)
+      config.networking.lan.subnet                                      # Локальная сеть (из nx_network.nix)
+      config.networking.libvirtSubnet.subnet                            # Виртуальные машины libvirt (virbr0)
     ];
 
     # ========== Джейлы (jails) ==========

@@ -53,6 +53,7 @@ let
   admin = "age1geasjv7af2fncszc8dlxk3qx8fltg2dpnftrlk2x9pplmzadwd5s8vyywn";
 in
 {
+  "wifi-password.age".publicKeys         = [ admin ];
   "github-token.age".publicKeys          = [ admin ];
   "git-credentials.age".publicKeys       = [ admin ];
   "lucerno-password.hash.age".publicKeys = [ admin ];

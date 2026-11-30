@@ -36,6 +36,14 @@
     identityPaths = [ "/home/${myLib.userName}/.config/agenix/keys.txt" ];
 
     secrets = {
+      # Пароль от Wi-Fi (используется в nx_network.nix)
+      "wifi-password" = {
+        file  = ../secrets/wifi-password.age;
+        owner = "root";
+        group = "root";
+        mode  = "0400";
+      };
+
       # GitHub-токен (используется в nx_git.nix → nix.conf)
       "github-token" = {
         file  = ../secrets/github-token.age;
