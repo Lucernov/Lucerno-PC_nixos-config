@@ -151,8 +151,9 @@ in
           # Альтернатива — жёсткая статика (IP должен быть вне DHCP-пула):
           #   method   = "manual";
           #   address1 = "${cfg.hostIp}/24,${cfg.gateway}";
-          #   dns      = "1.1.1.1;9.9.9.9;";
           method = "auto";
+          ignore-auto-dns = true;
+          dns = "1.1.1.1;8.8.8.8;";
         };
         ipv6.method = "auto";
       };
