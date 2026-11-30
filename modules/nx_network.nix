@@ -6,7 +6,7 @@
 #   1. Объявляет опции config.networking.lan.* (подсеть, шлюз, MAC и т.д.)
 #      — используются в nx_samba.nix, nx_fail2ban.nix
 #   2. Создаёт декларативный Wi-Fi-профиль через NetworkManager.ensureProfiles
-#      — пароль читается из agenix-секрета "wifi-password"
+#      — пароль инжектится из agenix-секрета "wifi-password" на этапе загрузки
 #
 # ⚠️  ПРИ СМЕНЕ РОУТЕРА / ПОДСЕТИ — ПРАВИТЬ ТОЛЬКО lanBase НИЖЕ.
 #     Все производные значения вычисляются автоматически.
@@ -24,15 +24,12 @@
 #   ip link show wlp2s0         → MAC-адрес
 #   nmcli -t -f NAME,TYPE,DEVICE connection show --active | grep 802-11-wireless
 #                               → имя текущего Wi-Fi-профиля (SSID)
-
-{ config, pkgs, lib, ... }:
-
+{ config, lib, ... }:
 let
   # ─────────────────────────────────────────────────────────────
   # 🌐 ЛОКАЛЬНАЯ СЕТЬ — МЕНЯТЬ ТОЛЬКО ЗДЕСЬ
+  # Первые три октета подсети /24. Узнать: ip -br -4 addr
   # ─────────────────────────────────────────────────────────────
-  # ВНИМАНИЕ: в твоём фрагменте было "192.168.0".
-  # Если твой роутер на самом деле 192.168.1.1, поменяй на "192.168.1"
   lanBase = "192.168.0";
 in
 {
@@ -61,7 +58,7 @@ in
     hostIp = mkOption {
       type = types.str;
       default = "${lanBase}.101";
-      description = "Желаемый статический IP этого ПК. Должен быть зарезервирован на роутере по MAC";
+      description = "IP этого ПК. Зарезервирован на роутере по MAC (DHCP Reservation)";
     };
     iface = mkOption {
       type = types.str;
@@ -91,7 +88,7 @@ in
 
   # ========== Значения ==========
   config = {
-    # 1. Применяем значения по умолчанию (или переопределения из hardware-configuration.nix)
+    # 1. Применяем значения (производные от lanBase)
     networking.lan = {
       subnet       = "${lanBase}.0/24";
       sambaAllow   = "${lanBase}.";
@@ -102,54 +99,85 @@ in
       ssid         = "Pautinko-Lucerno";
     };
 
+    networking.libvirtSubnet.subnet = "192.168.122.0/24";
+
     # 2. Включаем NetworkManager
     networking.networkmanager.enable = true;
 
-    # 3. Декларативное создание профиля подключения (использует опции выше!)
+    # 3. Декларативный Wi-Fi-профиль (значения берутся из опций выше)
+    #
+    # ensureProfiles создаёт файл:
+    #   /etc/NetworkManager/system-connections/Pautinko-Lucerno.nmconnection
+    #
+    # Пароль на этапе сборки НЕ читается (pure evaluation) — вместо него
+    # заглушка, которую заменяет реальный пароль скрипт из п.4.
+    #
+    # ⚠️  После первого успешного применения УДАЛИТЬ старый GUI-профиль,
+    #     иначе NM увидит два профиля с одинаковым SSID:
+    #       nmcli connection show
+    #       sudo nmcli connection delete "7e2cff39-9f59-4821-8c42-6342db9189b3"
     networking.networkmanager.ensureProfiles.profiles = {
       "${config.networking.lan.ssid}" = {
         connection = {
-          id = config.networking.lan.ssid;
-          type = "wifi";
-          interface-name = config.networking.lan.iface;
-          autoconnect = true;
-          autoconnect-priority = 10;
+          id                   = config.networking.lan.ssid;
+          type                 = "802-11-wireless";   # ← ВНИМАНИЕ: не "wifi", NM отвергнет профиль
+          interface-name       = config.networking.lan.iface;
+          autoconnect          = true;
+          autoconnect-priority = 10;                  # выше дефолтного, чтобы перебить старый GUI-профиль
         };
         wifi = {
           mode = "infrastructure";
           ssid = config.networking.lan.ssid;
+          # band = "a";   # 5 GHz принудительно (у тебя 866/866 на 5G — можно раскомментировать)
         };
         wifi-security = {
           key-mgmt = "wpa-psk";
-          # ВАЖНО: Строка-заглушка. Nix не будет пытаться читать /run/agenix во время сборки
+          # Строка-заглушка. Заменяется реальным паролем скриптом из п.4.
           psk = "__AGENIX_PLACEHOLDER__";
         };
         ipv4 = {
-          method = "manual";
-          addresses = "${config.networking.lan.hostIp}/24";
-          gateway = config.networking.lan.gateway;
-          dns = "${config.networking.lan.gateway},1.1.1.1";
+          # DHCP + резервация .101 на роутере по MAC = стабильный адрес
+          # без риска конфликта с DHCP-пулом. Профиль при этом декларативен.
+          method = "auto";
+
+          # Альтернатива — жёсткая статика (IP ДОЛЖЕН быть вне DHCP-пула роутера!):
+          # method   = "manual";
+          # address1 = "${config.networking.lan.hostIp}/24,${config.networking.lan.gateway}";
+          # dns      = "1.1.1.1;9.9.9.9;";
         };
+        ipv6.method = "auto";
       };
     };
 
-    # 4. Инъекция реального пароля из agenix после создания файла профиля
+    # 4. Инъекция реального пароля из agenix
+    #
+    # ВАЖНЫЕ ФАКТЫ:
+    #   - В этой версии agenix НЕТ отдельного юнита "agenix.service"
+    #     (секреты расшифровываются activation-скриптами до старта сервисов),
+    #     поэтому requires/after на него вешать НЕЛЬЗЯ — сервис не запустится.
+    #   - Оригинальный скрипт ensure-profiles выполняется ДО NetworkManager,
+    #     поэтому nmcli здесь не работает (демон ещё не поднят).
+    #     Правим сгенерированный .nmconnection напрямую через sed.
+    #   - lib.mkAfter добавляет наш код в КОНЕЦ оригинального скрипта,
+    #     т.е. файл профиля уже создан и мы можем его редактировать.
     systemd.services.NetworkManager-ensure-profiles = {
-      requires = [ "agenix.service" ];
-      after = [ "agenix.service" ];
-
-      # lib.mkAfter добавляет этот код в конец оригинального скрипта генерации профилей
       script = lib.mkAfter ''
-        if [ -f /run/agenix/wifi-password ]; then
-          # Читаем пароль, удаляя возможные скрытые переносы строк
+        # ... (цикл ожидания без изменений) ...
+
+        NM_FILE="/etc/NetworkManager/system-connections/${config.networking.lan.ssid}.nmconnection"
+
+        if [ -f /run/agenix/wifi-password ] && [ -f "$NM_FILE" ]; then
           PASSWORD=$(tr -d '\n' < /run/agenix/wifi-password)
 
-          # nmcli корректно экранирует любые спецсимволы в пароле
-          ${pkgs.networkmanager}/bin/nmcli connection modify "${config.networking.lan.ssid}" wifi-sec.psk "$PASSWORD"
+          # Экранируем спецсимволы sed: & | \ (иначе sed сломает подстановку)
+          ESCAPED=$(printf '%s' "$PASSWORD" | sed -e 's/[&|\\]/\\&/g')
 
-          # Перезагружаем профили и инициируем подключение
-          ${pkgs.networkmanager}/bin/nmcli connection reload
-          ${pkgs.networkmanager}/bin/nmcli connection up "${config.networking.lan.ssid}" || true
+          # Заменяем заглушку на реальный пароль в [wifi-security]
+          #   ↓↓↓ ВАЖНО: ''${ESCAPED} — это экранирование для Nix,
+          #        чтобы в bash ушло именно ${ESCAPED}, а не Nix-интерполяция
+          sed -i "s|__AGENIX_PLACEHOLDER__|''${ESCAPED}|" "$NM_FILE"
+        else
+          echo "WARNING: wifi-password или nmconnection-файл не найдены — пароль не инжектнут"
         fi
       '';
     };
