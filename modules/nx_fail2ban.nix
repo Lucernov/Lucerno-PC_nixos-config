@@ -1,48 +1,44 @@
 # modules/nx_fail2ban.nix
 #
-# fail2ban включён и работает, но джейлов пока нет: банить некого.
-# Инфраструктура наготове — добавление нового джейла сводится к
-# раскомментированию готового блока в jails ниже.
+# fail2ban включён в конфиге, но джейлов пока нет (порты закрыты).
+# Инфраструктура готова: добавление джейла = раскомментировать блок.
 #
-# ВАЖНО: действие nftables-set ссылается на набор addr-set-banned
-# из nx_nftables.nix. Если переименуете набор — поправьте здесь.
-
+# Зависимости из nx_network.nix:
+#   config.networking.lan.subnet              → ignoreIP (домашняя сеть)
+#   config.networking.libvirtSubnet.subnet    → ignoreIP (виртуалки libvirt)
+#
+# Зависимости из nx_nftables.nix:
+#   набор inet f2b-table addr-set-banned — сюда падают баны через action nftables-set.
 { config, ... }:
 
 {
-  # ========== Настройка Fail2ban ==========
   services.fail2ban = {
-    enable = false;                                                      # Сейччас отключено (порты закрыты, банить некого)
+    enable = false;                                                     # см. комментарий выше
     daemonSettings = {
-      DEFAULT = {
-        loglevel = "INFO";                                              # Уровень логирования
-      };
+      DEFAULT.loglevel = "INFO";
     };
-    ignoreIP = [                                                        # IP-адреса, которые никогда не блокируются
-      "127.0.0.1/8"                                                     # Локальный хост
-      "::1"                                                             # Локальный хост IPv6
-      config.networking.lan.subnet                                      # Локальная сеть (из nx_network.nix)
-      config.networking.libvirtSubnet.subnet                            # Виртуальные машины libvirt (virbr0)
+    ignoreIP = [
+      "127.0.0.1/8"
+      "::1"
+      config.networking.lan.subnet                                      # из nx_network.nix
+      config.networking.libvirtSubnet.subnet                            # из nx_network.nix
     ];
 
     # ========== Джейлы (jails) ==========
-    # Пусто. Каждый джейл — это блок вида:
+    # Пусто. Шаблон джейла:
     #
     #   <имя> = ''
     #     enabled      = true
     #     port         = <порт>
-    #     filter       = <фильтр из filter.d>
-    #     journalmatch = <какие записи journald смотреть>
+    #     filter       = <из filter.d>
+    #     journalmatch = <что смотреть в journald>
     #     maxretry     = <попыток до бана>
-    #     bantime      = <длительность бана>
-    #     findtime     = <окно, за которое считаются попытки>
+    #     bantime      = <длительность>
+    #     findtime     = <окно>
     #     action       = nftables-set
     #   '';
     #
-    # Все джейлы скидывают забаненные IP в общий набор addr-set-banned
-    # (см. nx_nftables.nix) через действие nftables-set.
-    #
-    # Пример для SSH — раскомментировать вместе с services.openssh.enable:
+    # Пример SSH (раскомментировать вместе с services.openssh.enable):
     #
     #   sshd = ''
     #     enabled      = true
@@ -57,14 +53,12 @@
     jails = { };
   };
 
-  # ========== Действие для nftables ==========
-  # Кастомное действие: вместо стандартных ipset/iptables/mail
-  # добавить/удалить IP из nftables-набора addr-set-banned.
-  environment.etc."fail2ban/action.d/nftables-set.conf" = {
-    text = ''
-      [Definition]
-      actionban   = /run/current-system/sw/bin/nft add    element inet f2b-table addr-set-banned { <ip> }
-      actionunban = /run/current-system/sw/bin/nft delete element inet f2b-table addr-set-banned { <ip> }
-    '';
-  };
+  # ========== Кастомное действие для nftables ==========
+  # Вместо стандартных ipset/iptables/mail — добавляем/удаляем IP
+  # из nftables-набора addr-set-banned (см. nx_nftables.nix).
+  environment.etc."fail2ban/action.d/nftables-set.conf".text = ''
+    [Definition]
+    actionban   = /run/current-system/sw/bin/nft add    element inet f2b-table addr-set-banned { <ip> }
+    actionunban = /run/current-system/sw/bin/nft delete element inet f2b-table addr-set-banned { <ip> }
+  '';
 }

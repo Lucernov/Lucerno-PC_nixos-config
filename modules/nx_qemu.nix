@@ -1,6 +1,22 @@
-{ pkgs, ... }:
+# modules/nx_qemu.nix
+#
+# Виртуализация QEMU/KVM + libvirt
+# NAT-сеть "default" (virbr0) конфигурируется декларативно через XML
+#
+# Подсеть берётся из config.networking.libvirtSubnet.subnet (nx_network.nix), чтобы fail2ban и libvirt смотрели на ОДНУ И ТУ ЖЕ подсеть
+#
+# ⚠️  Поддерживается только /24 (стандарт libvirt). При смене на /16 нужно вручную поправить netmask и range ниже
+{ config, lib, pkgs, ... }:
 
 let
+  # ─── Парсим CIDR из nx_network.nix ────────────────────────────────────────
+  # "192.168.122.0/24" → prefix = "192.168.122"
+  subnetCidr = config.networking.libvirtSubnet.subnet;
+  baseIp     = lib.head (lib.splitString "/" subnetCidr);          # "192.168.122.0"
+  octets     = lib.splitString "." baseIp;                         # ["192" "168" "122" "0"]
+  prefix     = lib.concatStringsSep "." (lib.take 3 octets);       # "192.168.122"
+
+  # ─── XML NAT-сети для virbr0 ──────────────────────────────────────────────
   networkXML = ''
     <network>
       <name>default</name>
@@ -11,69 +27,69 @@ let
       </forward>
       <bridge name='virbr0' stp='on' delay='0'/>
       <domain name='default'/>
-      <ip address='192.168.122.1' netmask='255.255.255.0'>
+      <ip address='${prefix}.1' netmask='255.255.255.0'>
         <dhcp>
-          <range start='192.168.122.2' end='192.168.122.254'/>
+          <range start='${prefix}.2' end='${prefix}.254'/>
         </dhcp>
       </ip>
     </network>
   '';
 in
-
 {
   virtualisation = {
-    libvirtd.enable = true;                                       # Включить сервис libvirtd (демон для управления QEMU/KVM)
-    spiceUSBRedirection.enable = true;                            # Включить проброс USB-устройств через протокол SPICE (для виртуальных машин)
+    libvirtd.enable = true;                                       # демон QEMU/KVM
+    spiceUSBRedirection.enable = true;                            # USB через SPICE
   };
 
-  # Создаём XML-файл сети
+  # Декларативный XML-файл сети default
   environment.etc."libvirt/qemu/networks/default.xml".text = networkXML;
 
   # ─────────────────────────────────────────────────────────────────────────
-  # СЕТЬ default ДЛЯ QEMU/KVM
-  # Oneshot-сервис создаёт и поднимает NAT-сеть default. Стартует после libvirtd.service (after/requires), потому что virsh работает только через готовый сокет /var/run/libvirt/libvirt-sock
+  # Oneshot-сервис создаёт и поднимает NAT-сеть default
+  # Стартует после libvirtd.service (virsh работает только через его сокет)
   # Все шаги идемпотентны: net-define — только если сети нет, net-start — только если не активна, net-autostart — всегда (повтор не ломает)
-  # Ошибки не глушатся через `|| true` — причина видна в `systemctl status libvirt-default-network`
+  # Ошибки НЕ глушатся через `|| true` — причина видна в `systemctl status libvirt-default-network`
   # ─────────────────────────────────────────────────────────────────────────
   systemd.services.libvirt-default-network = {
-    description = "Define and start libvirt default NAT network"; # Имя сервиса в systemctl (видно в systemctl status/list-units)
-    after = [ "libvirtd.service" ];                               # Порядок запуска: стартовать ТОЛЬКО после libvirtd (иначе virsh не найдёт сокет)
-    requires = [ "libvirtd.service" ];                            # Жёсткая зависимость: без libvirtd сервис не запускается
-    wantedBy = [ "multi-user.target" ];                           # Автозапуск при загрузке
+    description = "Define and start libvirt default NAT network";
+    after       = [ "libvirtd.service" ];
+    requires    = [ "libvirtd.service" ];
+    wantedBy    = [ "multi-user.target" ];
 
     serviceConfig = {
-      Type = "oneshot";                                           # Одноразовый сервис (выполнился и завершился)
-      RemainAfterExit = true;                                     # После успешного выполнения считать сервис активным, а не «exited»
+      Type            = "oneshot";
+      RemainAfterExit = true;
     };
 
     script = ''
       set -e
 
-      # Определить сеть, только если её ещё нет.
-      # virsh net-info default возвращает 0, если сеть существует,
-      # и ненулевой код, если нет. Идемпотентно: повторный запуск
-      # на уже определённой сети ничего не ломает.
+      # Определить сеть, только если её ещё нет (идемпотентно).
       ${pkgs.libvirt}/bin/virsh net-info default >/dev/null 2>&1 \
         || ${pkgs.libvirt}/bin/virsh net-define /etc/libvirt/qemu/networks/default.xml
 
-      # Запустить сеть, если она ещё не активна.
-      # Проверяем через net-info, чтобы не глушить реальные ошибки
-      # (например, конфликт bridge-имени virbr0 с другим интерфейсом)
-      # через `|| true`. Если сеть уже active — просто пропускаем.
+      # Запустить, если не активна. Проверка через net-info, а не `|| true`,
+      # чтобы не глушить реальные ошибки (например, конфликт имени virbr0).
       if ! ${pkgs.libvirt}/bin/virsh net-info default \
              | ${pkgs.gnugrep}/bin/grep -q "Active:.*yes"; then
         ${pkgs.libvirt}/bin/virsh net-start default
       fi
 
-      # Включить автозапуск (идемпотентно: net-autostart на уже
-      # автозапущенной сети возвращает 0).
+      # Автозапуск (идемпотентно).
       ${pkgs.libvirt}/bin/virsh net-autostart default
     '';
   };
+
+  assertions = [
+    {
+      assertion = lib.hasSuffix "/24" config.networking.libvirtSubnet.subnet;
+      message = "nx_qemu.nix поддерживает только /24 для libvirt-сети. Правьте netmask/range вручную.";
+    }
+  ];
 }
 
-# sudo virsh net-start default (Запуск виртуальной сети)
-# sudo virsh net-list --all (статус сети)
-# sudo virsh net-destroy default (остановка сети)
-
-# sudo qemu-img create -f qcow2 /mnt/sys_archiv/windows/win11.qcow2 60G (создание диска для виртуалки)
+# Полезные команды:
+#   sudo virsh net-list --all                    # статус сетей
+#   sudo virsh net-start default                 # запуск вручную
+#   sudo virsh net-destroy default               # остановка
+#   sudo qemu-img create -f qcow2 /mnt/sys_archiv/windows/win11.qcow2 60G

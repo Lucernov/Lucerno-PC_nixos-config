@@ -1,49 +1,46 @@
+# modules/nx_nftables.nix
+#
+# Файервол nftables + инфраструктура для fail2ban
+# С настройками из nx_network.nix НЕ связан (не читает networking.lan.*), но разделяет с nx_fail2ban.nix таблицу inet f2b-table
 _:
 
 {
-  # ========== Настройки файервола с nftables ==========
   networking = {
-    nftables.enable = true;                     # Включить nftables
-    firewall = {                                # Основные настройки межсетевого экрана
-      enable = true;                            # Включить файервол
-      allowedTCPPorts = [  ];                   # Входящие TCP-соединения отключены
-      allowedUDPPorts = [                       # Входящие UDP-соединения
-        10999                                   # DST main game
-        11000                                   # DST caves shard
-        8766                                    # DST Steam query
-        27016                                   # UDP Steam master server (для появления в списке серверов)
+    nftables.enable = true;
+    firewall = {
+      enable = true;
+      allowedTCPPorts = [ ];
+      allowedUDPPorts = [
+        10999   # DST main game
+        11000   # DST caves shard
+        8766    # DST Steam query
+        27016   # UDP Steam master server
       ];
-      allowPing = false;                        # Отключить ICMP-запросы (ping)
-      logRefusedConnections = false;            # Логирование отклонённых подключений отключаем
-      logRefusedPackets = false;                # Логирование отклонённых пакетов отключаем
+      allowPing = false;
+      logRefusedConnections = false;
+      logRefusedPackets = false;
       checkReversePath = false;
     };
 
     # ========== Таблица для fail2ban ==========
-    # Инфраструктура готова к наполнению, но джейлов пока нет (см. nx_fail2ban.nix).
-    # Один общий набор addr-set-banned — все джейлы (SSH, nginx, что угодно)
-    # будут скидывать забаненные IP сюда. Цепочка reject'ит любой трафик
-    # с этих адресов, независимо от порта.
+    # Один общий набор addr-set-banned — все джейлы (SSH, nginx, ...) скидывают забаненные IP сюда. Цепочка reject'ит любой трафик с этих адресов, независимо от порта
     #
-    # Когда понадобится включить SSH:
+    # Включение SSH:
     #   1. Добавить 22 в allowedTCPPorts выше.
-    #   2. Добавить services.openssh.enable = true; в packages.nix.
+    #   2. services.openssh.enable = true; в packages.nix.
     #   3. Раскомментировать sshd-джейл в nx_fail2ban.nix.
+    #
+    # ⚠️  Имя набора addr-set-banned захардкожено в nx_fail2ban.nix (action nftables-set). При переименовании — правьте оба файла
     nftables.tables."f2b-table" = {
       family = "inet";
       content = ''
-        # Общий набор забаненных IP (IPv4).
-        # fail2ban добавляет/удаляет элементы через действие nftables-set
-        # (см. environment.etc."fail2ban/action.d/nftables-set.conf").
         set addr-set-banned {
           type ipv4_addr
         }
 
-        # Цепочка с prio -1 идёт ДО основного firewall (prio 0),
-        # поэтому забаненные пакеты отсекаются первыми.
+        # prio -1 — раньше основного firewall (prio 0)
         chain fail2ban-input {
           type filter hook input priority -1; policy accept;
-
           ip saddr @addr-set-banned reject with icmp port-unreachable
         }
       '';
@@ -55,40 +52,34 @@ _:
 # Полезные команды для мониторинга fail2ban и nftables
 # =============================================================================
 
-# 1. Общий статус fail2ban – показывает список активных джейлов
+# 1. Статус fail2ban (список активных джейлов)
 #    sudo fail2ban-client status
 #
-# 2. Статус конкретного джейла (например, sshd) – количество неудачных попыток, бан-лист
+# 2. Статус конкретного джейла
 #    sudo fail2ban-client status sshd
 #
-# 3. Просмотр всех правил nftables с фильтром по цепочкам fail2ban
+# 3. Все правила nftables с фильтром по fail2ban
 #    sudo nft list ruleset | grep -A5 "fail2ban"
 #
-# 4. Просмотр всей таблицы f2b-table (наборы, цепочки, правила)
+# 4. Вся таблица f2b-table
 #    sudo nft list table inet f2b-table
 #
-# 5. Просмотр списка забаненных IP в общем наборе addr-set-banned
+# 5. Список забаненных IP
 #    sudo nft list set inet f2b-table addr-set-banned
 #
-# 6. Логи fail2ban в реальном времени (Ctrl+C для выхода)
+# 6. Логи fail2ban в реальном времени
 #    sudo journalctl -u fail2ban -f
 
 # -----------------------------------------------------------------------------
 # Управление банами вручную (для отладки)
 # -----------------------------------------------------------------------------
 
-# Забанить IP:
-#   sudo fail2ban-client set <jail> banip 192.168.1.216
+# Забанить:    sudo fail2ban-client set <jail> banip 192.168.1.216
+# Разбанить:   sudo fail2ban-client set <jail> unbanip 192.168.1.216
 #
-# Разбанить IP:
-#   sudo fail2ban-client set <jail> unbanip 192.168.1.216
-#
-# Или напрямую через nftables (минуя fail2ban):
+# Напрямую через nftables (минуя fail2ban):
 #   sudo nft add    element inet f2b-table addr-set-banned { 192.168.1.216 }
 #   sudo nft delete element inet f2b-table addr-set-banned { 192.168.1.216 }
 #
-# Перезагрузить fail2ban (после изменения конфигурации):
+# Перезагрузить fail2ban после правки конфига:
 #   sudo systemctl restart fail2ban
-#
-# Показать все настройки джейла:
-#   sudo fail2ban-client get <jail> actions
