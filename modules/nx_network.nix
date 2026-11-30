@@ -24,11 +24,15 @@
 #   ip link show wlp2s0         → MAC-адрес
 #   nmcli -t -f NAME,TYPE,DEVICE connection show --active | grep 802-11-wireless
 #                               → имя текущего Wi-Fi-профиля (SSID)
-{ config, lib, ... }:
+
+{ config, pkgs, lib, ... }:
+
 let
   # ─────────────────────────────────────────────────────────────
   # 🌐 ЛОКАЛЬНАЯ СЕТЬ — МЕНЯТЬ ТОЛЬКО ЗДЕСЬ
   # ─────────────────────────────────────────────────────────────
+  # ВНИМАНИЕ: в твоём фрагменте было "192.168.0".
+  # Если твой роутер на самом деле 192.168.1.1, поменяй на "192.168.1"
   lanBase = "192.168.0";
 in
 {
@@ -87,6 +91,7 @@ in
 
   # ========== Значения ==========
   config = {
+    # 1. Применяем значения по умолчанию (или переопределения из hardware-configuration.nix)
     networking.lan = {
       subnet       = "${lanBase}.0/24";
       sambaAllow   = "${lanBase}.";
@@ -97,55 +102,56 @@ in
       ssid         = "Pautinko-Lucerno";
     };
 
-    networking.libvirtSubnet.subnet = "192.168.122.0/24";
+    # 2. Включаем NetworkManager
+    networking.networkmanager.enable = true;
 
-    # ========== ДЕКЛАРАТИВНЫЙ WI-FI-ПРОФИЛЬ ==========
-    #
-    # NetworkManager.ensureProfiles создаёт файл
-    # /etc/NetworkManager/system-connections/Pautinko-Lucerno.nmconnection
-    #
-    # Пароль читается из /run/agenix/wifi-password (tmpfs, owner=root, mode=0400)
-    # builtins.readFile выполняется на этапе оценки Nix — пароль попадает в
-    # store как часть nmconnection-файла, но сам store-путь доступен только root
-    #
-    # ⚠️  После первого rebuild удалить старый GUI-профиль (иначе NM увидит
-    #     два профиля с одинаковым SSID):
-    #       nmcli connection show
-    #       # найти профиль с SSID "Pautinko-Lucerno", у которого UUID ≠ имя файла
-    #       sudo nmcli connection delete "<UUID или имя>"
-    #
+    # 3. Декларативное создание профиля подключения (использует опции выше!)
     networking.networkmanager.ensureProfiles.profiles = {
-      "Pautinko-Lucerno" = {
+      "${config.networking.lan.ssid}" = {
         connection = {
-          id             = "Pautinko-Lucerno";
-          type           = "802-11-wireless";
-          interface-name = config.networking.lan.iface;   # wlp2s0 — только на этом интерфейсе
-          autoconnect    = true;
-          # Приоритет выше дефолтного (0), чтобы NM выбирал этот профиль,
-          # если вдруг останется старый GUI-профиль с тем же SSID
+          id = config.networking.lan.ssid;
+          type = "wifi";
+          interface-name = config.networking.lan.iface;
+          autoconnect = true;
           autoconnect-priority = 10;
         };
         wifi = {
-          mode  = "infrastructure";
-          ssid  = config.networking.lan.ssid;
-          band  = "a";   # 5 GHz (меньше помех, выше скорость); "bg" = 2.4 GHz;
+          mode = "infrastructure";
+          ssid = config.networking.lan.ssid;
         };
         wifi-security = {
           key-mgmt = "wpa-psk";
-          # Читаем пароль из agenix-секрета. builtins.readFile работает на этапе
-          # оценки Nix — пароль попадает в nmconnection-файл как обычный текст,
-          # но файл доступен только root (0600 от ensureProfiles).
-          psk = builtins.readFile config.age.secrets."wifi-password".path;
+          # ВАЖНО: Строка-заглушка. Nix не будет пытаться читать /run/agenix во время сборки
+          psk = "__AGENIX_PLACEHOLDER__";
         };
         ipv4 = {
-          # DHCP + резервация на роутере по MAC = стабильный IP без статики.
-          # Если когда-нибудь понадобится жёсткая статика — раскомментировать:
-          # method   = "manual";
-          # address1 = "${config.networking.lan.hostIp}/24,${config.networking.lan.gateway}";
-          method = "auto";
+          method = "manual";
+          addresses = "${config.networking.lan.hostIp}/24";
+          gateway = config.networking.lan.gateway;
+          dns = "${config.networking.lan.gateway},1.1.1.1";
         };
-        ipv6.method = "auto";
       };
+    };
+
+    # 4. Инъекция реального пароля из agenix после создания файла профиля
+    systemd.services.NetworkManager-ensure-profiles = {
+      requires = [ "agenix.service" ];
+      after = [ "agenix.service" ];
+
+      # lib.mkAfter добавляет этот код в конец оригинального скрипта генерации профилей
+      script = lib.mkAfter ''
+        if [ -f /run/agenix/wifi-password ]; then
+          # Читаем пароль, удаляя возможные скрытые переносы строк
+          PASSWORD=$(tr -d '\n' < /run/agenix/wifi-password)
+
+          # nmcli корректно экранирует любые спецсимволы в пароле
+          ${pkgs.networkmanager}/bin/nmcli connection modify "${config.networking.lan.ssid}" wifi-sec.psk "$PASSWORD"
+
+          # Перезагружаем профили и инициируем подключение
+          ${pkgs.networkmanager}/bin/nmcli connection reload
+          ${pkgs.networkmanager}/bin/nmcli connection up "${config.networking.lan.ssid}" || true
+        fi
+      '';
     };
   };
 }
