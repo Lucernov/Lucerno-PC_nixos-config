@@ -183,8 +183,7 @@
     wget                                                          # Утилита для загрузки файлов из интернета
     authenticator                                                 # Приложение для двухфакторной аутентификации (TOTP, HOTP), например, для аккаунтов Google, GitHub и т.д.
     parabolic                                                     # Загрузчик видео/аудио с YouTube (альтернатива yt-dlp)
-#     (vesktop.override { withSystemVencord = false; })             # Голосовой/текстовый чат (альтернатиивный discord клиент в котором открываются видео ролики)
-    (vesktop.override { withSystemVencord = true; })              # Vencord из nixpkgs: не качается рантаймом, переживает апгрейды
+    (vesktop.override { withSystemVencord = true; })              # Голосовой/текстовый чат (альтернатиивный discord клиент в котором открываются видео ролики) из nixpkgs: не качается рантаймом
     telegram-desktop                                              # Мессенджер Telegram
     zapzap                                                        # Вотсап клииент
     lucerno-packages.teamspeak                                    # Голосовой чат Тимспик
@@ -218,12 +217,11 @@
     foliate                                                       # Программа для чтения электронных книг (EPUB, MOBI, AZW3, FB2) с поддержкой словарей и закладок
     hunspellDicts.ru_RU                                           # Словарь для проверки орфографии (русский язык)
     hyphenDicts.ru_RU                                             # Словарь для автоматической расстановки переносов (русский язык)
-    libreoffice-qt-fresh                                          # Офисный пакет LibreOffice (стабильная ветка) с интеграцией в KDE Plasma через Qt
+    libreoffice-qt-fresh                                          # Офисный пакет LibreOffice с интеграцией в KDE Plasma через Qt
     planify                                                       # Менеджер задач и проектов (GTK, синхронизация с Todoist, Nextcloud)
 
     # ИГРЫ
     minion                                                        # Менеджер аддонов для TESO
-#     lucerno-packages.minion                                       # Менеджер аддонов для TESO
     lucerno-packages.noita-save-manager                           # Менеджер сохранений для Noita
     (bottles.override { removeWarningPopup = true; })             # Запуск Windows-приложений через Wine (без всплывающих предупреждений)
     goverlay                                                      # Оверлей для мониторинга системы и FPS (MangoHud, vkBasalt)
@@ -245,8 +243,8 @@
 
     # ИИ
     inputs.comfyui-nix.packages.${pkgs.stdenv.hostPlatform.system}.cuda # ComfyUI с поддержкой CUDA для генерации изображений через нейросети
-    ollama-cuda
-    aichat
+    ollama-cuda                                                   # Ollama с CUDA — локальные LLM (qwen-coder и др.)
+    aichat                                                        # CLI-клиент для AI-чатов (OpenAI, Ollama, Claude и др.)
 
     # ВИРТУАЛКА
     virtio-win                                                    # Драйверы VirtIO для Windows (не ISO, а папка с драйверами, подключается через CD-ROM как папка)
@@ -311,7 +309,7 @@
     lucerno-packages.satordist2                                   # SATORDIST2 — 4-полосный сатуратор (CLAP + VST3)
     noise-repellent                                               # Шумодав для пост обработки голоса (spectral subtraction, вносит задержку ~23 мс)
 
-    sonic-visualiser
+    sonic-visualiser                                              # Анализ и визуализация аудиофайлов (спектрограммы, аннотации)
 
     ] ++ (with pkgs-unstable; [                                   # Пакеты из нестабильного канала (более свежие версии)
     # МУЗЫКА

@@ -6,12 +6,6 @@ let
   superfly = pkgs.callPackage ./pkg_SuperflyDSP.nix { inherit versions; };                                                       # SuperflyDSP: один .nix-файл возвращает ТРИ плагина (lostSamplers, lostTapes, lostVinyls)
 in
 {
-  # ===== ВРЕМЕННЫЙ ФИКС (ноябрь 2026) =====
-# В nixpkgs сломана сборка rusty-v8 → deno (ошибка GN toolchain)
-# Подменяем JS-рантайм yt-dlp на nodejs ГЛОБАЛЬНО, чтобы все потребители (сам yt-dlp, mpv, parabolic, cliamp) использовали рабочую версию
-# Когда rusty-v8 починят в nixpkgs — просто удалить эту строку
-#   yt-dlp = prev.yt-dlp.override { deno = final.nodejs; };
-
   lucerno-packages = {
     # ====== Обёртки над пакетами nixpkgs ======
     reaper = pkgs.callPackage ./wrap_reaper.nix {
