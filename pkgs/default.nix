@@ -7,11 +7,10 @@ let
 in
 {
   # ===== ВРЕМЕННЫЙ ФИКС (ноябрь 2026) =====
-  # В nixpkgs сломана сборка rusty-v8 → deno (ошибка GN toolchain).
-  # Подменяем JS-рантайм yt-dlp на nodejs ГЛОБАЛЬНО, чтобы все потребители
-  # (сам yt-dlp, mpv, parabolic, cliamp) использовали рабочую версию.
-  # Когда rusty-v8 починят в nixpkgs — просто удалить эту строку.
-  yt-dlp = prev.yt-dlp.override { deno = final.nodejs; };
+# В nixpkgs сломана сборка rusty-v8 → deno (ошибка GN toolchain)
+# Подменяем JS-рантайм yt-dlp на nodejs ГЛОБАЛЬНО, чтобы все потребители (сам yt-dlp, mpv, parabolic, cliamp) использовали рабочую версию
+# Когда rusty-v8 починят в nixpkgs — просто удалить эту строку
+#   yt-dlp = prev.yt-dlp.override { deno = final.nodejs; };
 
   lucerno-packages = {
     # ====== Обёртки над пакетами nixpkgs ======
@@ -63,8 +62,5 @@ in
     # ====== Плагины для Krita ======
     krita-ai-diffusion = pkgs.callPackage ./pkg_krita-ai-diffusion.nix { };
     krita-vision-tools = pkgs.callPackage ./pkg_krita-vision-tools.nix { };
-
-    # ====== Временный патч для Minion ======
-#     minion = pkgs.callPackage ./pkg_minion.nix { };
   };
 }
