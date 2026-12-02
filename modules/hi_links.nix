@@ -6,13 +6,6 @@ let
 in
 {
   systemd.tmpfiles.rules = [
-
-    # ---------- yt-dlp: включаем node вместо deno (см. оверлей в pkgs/default.nix) ----------
-    (myLib.mkDir "${home}/.config/yt-dlp")
-    (myLib.mkLink "${home}/.config/yt-dlp/config" (pkgs.writeText "yt-dlp-config" ''
-      --js-runtimes node
-    ''))
-
     # ── PATH для KDE Plasma (влияет на .desktop и все KDE-приложения) ──
     (myLib.mkDir "${home}/.config/plasma-workspace/env")
     (myLib.mkLink "${home}/.config/plasma-workspace/env/path.sh" (pkgs.writeText "path.sh" ''

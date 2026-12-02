@@ -260,12 +260,6 @@ in
     tmp.cleanOnBoot = true;                                                 # Автоматически очищать каталог /tmp при каждой загрузке системы. Повышает безопасность (удаляет временные файлы, созданные другими пользователями)
   };
 
-  # ========== СЕТЬ ==========
-  networking = {
-    hostName = "Lucerno-PC";                                                # Имя компьютера в сети
-    networkmanager.enable = true;                                           # Включить NetworkManager (управление сетями Wi‑Fi)
-  };
-
   # ========== Services (общий блок) ==========
   services = {
     udev.extraRules = ''

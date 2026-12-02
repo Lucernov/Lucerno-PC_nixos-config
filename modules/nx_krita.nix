@@ -1,19 +1,11 @@
 # modules/nx_krita.nix
 #
 # Декларативная установка плагинов для Krita:
-#   - krita-ai-diffusion (v1.53.0) — генерация изображений через ComfyUI
-#   - krita-vision-tools (v2.1.0)  — выделение объектов и удаление фона
-#
-# Оба прибиты к последним версиям, совместимым с Krita 5.2 / Qt5.
-# Обновлять только вместе с переходом на Krita 6
-#
-# Пользовательские данные (ai_diffusion/, logs, presets, styles) остаются
-# в $HOME и не трогаются. Код обоих плагинов идёт из /nix/store
-#
-# ПРИМЕЧАНИЕ про vision_tools: помимо bundled BiRefNet-lite (84 МБ),
-# в пакет добавлен симлинк на BiRefNet-F16.gguf (420 МБ) с /mnt/ai —
-# см. installPhase в pkgs/pkg_krita-vision-tools.nix. Плагин видит
-# обе модели в диалоге Background Removal
+#   - krita-ai-diffusion — генерация изображений через ComfyUI
+#   - krita-vision-tools  — выделение объектов и удаление фона
+# Пользовательские данные (ai_diffusion/, logs, presets, styles) остаются в $HOME и не трогаются. Код обоих плагинов идёт из /nix/store
+# ПРИМЕЧАНИЕ про vision_tools: помимо bundled BiRefNet-lite (84 МБ), в пакет добавлен симлинк на BiRefNet-F16.gguf (420 МБ) с /mnt/ai —
+# см. installPhase в pkgs/pkg_krita-vision-tools.nix. Плагин видит обе модели в диалоге Background Removal
 
 { pkgs, myLib, ... }:
 

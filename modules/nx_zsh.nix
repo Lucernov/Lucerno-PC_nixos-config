@@ -25,7 +25,6 @@ let
     ZSH_THEME=""   # Отключаем тему Oh My Zsh, используем Powerlevel10k отдельно
     plugins=(
       git
-      docker
       sudo
       extract
       web-search
@@ -35,6 +34,7 @@ let
       npm
       node
       python
+    # docker
     )
     source $ZSH/oh-my-zsh.sh
 
