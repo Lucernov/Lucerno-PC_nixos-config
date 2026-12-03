@@ -7,33 +7,93 @@
 # Использование в других модулях:
 #   config.age.secrets."имя".path   →   /run/agenix/имя
 #
-# age — симметричное шифрование паролем
-# Зашифровать файл паролем
-# age -p исходный_файл > файл.age
+# ─────────────────────────────────────────────────────────────────────────
+# ⚠️  ВАЖНО: секреты зашифрованы постквантовыми (PQ) ключами age
+# ─────────────────────────────────────────────────────────────────────────
+# С версии age 1.3.0 поддерживаются гибридные постквантовые ключи
+# (ML-KEM-768 + X25519). Все секреты в secrets/*.age перешифрованы на
+# такой ключ, публичная часть которого указана в secrets/secrets.nix,
+# а приватная лежит в ~/.config/agenix/keys-pq.txt (НЕ в git).
 #
-# Пример — зашифровать keys.txt:
-# age -p ~/.config/agenix/keys.txt > ~/agenix-keys-backup.age
+# ragenix пока НЕ умеет работать с PQ-ключами (ошибка "non-identity
+# data" при попытке `ragenix -e` или `ragenix -r`). Поэтому для ручного
+# редактирования секретов используется напрямую `age`.
 #
-# Спросит: Enter passphrase: — ввести пароль (символы не отображаются).
-# Повторить: Confirm passphrase: — тот же пароль.
-# Создаст agenix-keys-backup.age — зашифрованный.
+# ─────────────────────────────────────────────────────────────────────────
+# Полезные команды для работы с секретами
+# ─────────────────────────────────────────────────────────────────────────
 #
-# Расшифровать файл
-# age -d файл.age > исходный_файл
+# Переменная с публичным PQ-ключом (удобно держать в ~/.bashrc / ~/.zshrc,
+# чтобы не копировать длинную строку каждый раз):
+#   export PQ_KEY="age1pq1..."
 #
-# Пример:
-# age -d ~/agenix-keys-backup.age > /tmp/restored-keys.txt
-# # Спросит пароль → введёте → восстановит файл
+# Посмотреть / отредактировать существующий секрет:
+#   cd ~/nixos-config/secrets
+#   age -d -i ~/.config/agenix/keys-pq.txt github-token.age > /tmp/github-token
+#   $EDITOR /tmp/github-token
+#   age -e -r "$PQ_KEY" -o github-token.age < /tmp/github-token
+#   shred -u /tmp/github-token
+#
+# Добавить новый секрет:
+#   1. Добавить в secrets/secrets.nix строку "имя.age".publicKeys = [ admin ];
+#   2. Создать файл с содержимым и зашифровать:
+#        echo -n "СОДЕРЖИМОЕ" | age -e -r "$PQ_KEY" -o имя.age
+#   3. Объявить секрет ниже в блоке secrets = { ... }
+#
+# Сменить GitHub-токен:
+#   age -d -i ~/.config/agenix/keys-pq.txt github-token.age > /tmp/gh
+#   # заменить содержимое на: access-tokens = github.com=ghp_НОВЫЙ_ТОКЕН
+#   age -e -r "$PQ_KEY" -o github-token.age < /tmp/gh && shred -u /tmp/gh
+#
+# Сменить git credentials:
+#   age -d -i ~/.config/agenix/keys-pq.txt git-credentials.age > /tmp/gc
+#   # заменить на: https://Lucernov:НОВЫЙ_ТОКЕН@github.com
+#   age -e -r "$PQ_KEY" -o git-credentials.age < /tmp/gc && shred -u /tmp/gc
+#
+# Сменить пароль пользователя:
+#   1. Сгенерировать новый хеш:  mkpasswd -m yescrypt
+#      (ввести пароль дважды, скопировать $y$j9T$...)
+#   2. Обновить секрет:
+#        cd ~/nixos-config/secrets
+#        age -d -i ~/.config/agenix/keys-pq.txt lucerno-password.hash.age > /tmp/pw
+#        # вставить новый хеш
+#        age -e -r "$PQ_KEY" -o lucerno-password.hash.age < /tmp/pw && shred -u /tmp/pw
+#
+# Обновить rclone.conf (например, после `rclone config reconnect`):
+#   age -d -i ~/.config/agenix/keys-pq.txt rclone-conf.age > /tmp/rc
+#   # заменить содержимое на новый ~/.config/rclone/rclone.conf
+#   age -e -r "$PQ_KEY" -o rclone-conf.age < /tmp/rc && shred -u /tmp/rc
+#
+# Обновить AmneziaVPN.conf:
+#   age -d -i ~/.config/agenix/keys-pq.txt amneziavpn-conf.age > /tmp/av
+#   # вставить новый конфиг целиком
+#   age -e -r "$PQ_KEY" -o amneziavpn-conf.age < /tmp/av && shred -u /tmp/av
+#
+# ─────────────────────────────────────────────────────────────────────────
+# Резервная копия приватного ключа
+# ─────────────────────────────────────────────────────────────────────────
+# Приватный PQ-ключ можно зашифровать паролем (симметричное шифрование):
+#   age -p ~/.config/agenix/keys-pq.txt > ~/agenix-keys-pq-backup.age
+#   # спросит пароль дважды, создаст зашифрованный файл
+#
+# Восстановить:
+#   age -d ~/agenix-keys-pq-backup.age > /tmp/restored-keys-pq.txt
+#   # спросит пароль, восстановит файл
 #
 # Посмотреть содержимое без создания файла:
-# age -d ~/agenix-keys-backup.age | head -3
+#   age -d ~/agenix-keys-pq-backup.age | head -3
+#
+# Старый (до-PQ) ключ ~/.config/agenix/keys.txt пока НЕ удаляйте —
+# он может пригодиться, если придётся откатиться на старые .age-файлы
+# или если какой-то инструмент (ragenix, старая версия age) его запросит.
 
 { myLib, ... }:
 
 {
   age = {
-    # Приватный ключ для расшифровки (локально, не в git)
-    identityPaths = [ "/home/${myLib.userName}/.config/agenix/keys.txt" ];
+    # Приватный PQ-ключ для расшифровки (локально, не в git).
+    # Создан через: age-keygen -pq -o ~/.config/agenix/keys-pq.txt
+    identityPaths = [ "/home/${myLib.userName}/.config/agenix/keys-pq.txt" ];
 
     secrets = {
       # Пароль от Wi-Fi (используется в nx_network.nix)
@@ -82,4 +142,3 @@
     };
   };
 }
-
