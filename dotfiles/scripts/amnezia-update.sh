@@ -16,16 +16,16 @@
 # install -m600 ~/amnezia-old.conf ~/.config/AmneziaVPN.ORG/AmneziaVPN.conf
 #
 # 2. Импорт сервера в AmneziaVPN
-# -Запусти приложение.
-# -Добавь сервер через импорт из файла конфигурации → выбери /home/lucerno/111/WARPv2_2026-11-23.conf.
-# -Подключись, проверь что интернет работает через новый сервер.
-# -Полностью выйди из приложения (трей → Quit) — иначе конфиг не сбросится на диск.
+# -Запусти приложение
+# -Добавь сервер через импорт из файла конфигурации → выбери /home/lucerno/111/WARPv2_2026-11-23.conf
+# -Подключись, проверь что интернет работает через новый сервер
+# -Полностью выйди из приложения (трей → Quit) — иначе конфиг не сбросится на диск
 #
 # Проверь, что файл изменился:
 # stat -c '%y  %s байт' ~/.config/AmneziaVPN.ORG/AmneziaVPN.conf
 #
-# 3. Перешифровать секрет
-# age -r age1geasjv7af2fncszc8dlxk3qx8fltg2dpnftrlk2x9pplmzadwd5s8vyywn \
+# 3. Перешифровать секрет (постквантовым ключом age ≥ 1.3.0) $PQ_KEY доступен в интерактивном zsh из ~/.zshenv (генерируется в modules/nx_zsh.nix из secrets/keys.nix)
+# age -r "$PQ_KEY" \
 #     -o ~/nixos-config/secrets/amneziavpn-conf.age \
 #     ~/.config/AmneziaVPN.ORG/AmneziaVPN.conf
 #
@@ -37,13 +37,35 @@ set -euo pipefail
 CONF="$HOME/.config/AmneziaVPN.ORG/AmneziaVPN.conf"
 BACKUP="$HOME/.amnezia-backup.conf"
 SECRET="$HOME/nixos-config/secrets/amneziavpn-conf.age"
-PUBKEY="age1geasjv7af2fncszc8dlxk3qx8fltg2dpnftrlk2x9pplmzadwd5s8vyywn"
+KEYS_NIX="$HOME/nixos-config/secrets/keys.nix"
+
+# ---------- 0. Публичный PQ-ключ (единый источник — secrets/keys.nix) ----------
+# Приоритет 1: $PQ_KEY уже в окружении
+#   - Если скрипт запущен из интерактивного zsh, переменная приходит из ~/.zshenv (см. modules/nx_zsh.nix) и наследуется через export
+#   - Если из cron / systemd / чистого bash — переменной нет
+# Приоритет 2: вытащить ключ из secrets/keys.nix через nix eval
+#   Это надёжно работает в любом контексте, где доступен nix
+if [ -n "${PQ_KEY:-}" ]; then
+    PUBKEY="$PQ_KEY"
+    echo "🔑 Публичный PQ-ключ: из \$PQ_KEY (унаследован из ~/.zshenv)"
+else
+    PUBKEY=$(nix eval --raw -f "$KEYS_NIX" admin 2>/dev/null) || {
+        echo "❌ Не удалось получить публичный ключ из $KEYS_NIX"
+        echo "   Проверь: nix eval --raw -f $KEYS_NIX admin"
+        exit 1
+    }
+    echo "🔑 Публичный PQ-ключ: из $KEYS_NIX"
+fi
+
+if [ -z "$PUBKEY" ]; then
+    echo "❌ Публичный ключ пуст — проверь $KEYS_NIX"
+    exit 1
+fi
 
 # ---------- 1. Проверка, что Amnezia (GUI) не запущена ----------
-# AmneziaVPN-service (root, parent=PID1) — это фоновый демон, он живёт
-# всегда и конфигу не мешает. Проверяем только GUI.
+# AmneziaVPN-service (root, parent=PID1) — это фоновый демон, он живёт всегда и конфигу не мешает. Проверяем только GUI
 if pgrep -x "AmneziaVPN" >/dev/null 2>&1; then
-    echo "⚠  AmneziaVPN (GUI) запущена. Закрой её полностью (трей → Quit) и запусти скрипт снова."
+    echo "⚠  AmneziaVPN (GUI) запущена. Закрой её полностью (трей → Quit) и запусти скрипт снова"
     exit 1
 fi
 
@@ -77,8 +99,10 @@ if [ -f "$BACKUP" ]; then
     echo "✓ Конфиг изменился ($(stat -c%s "$CONF") байт)"
 fi
 
-# ---------- 4. Шифрование ----------
-echo "🔐 Шифрую новый конфиг..."
+# ---------- 4. Шифрование (PQ-ключ) ----------
+# age ≥ 1.3.0 корректно работает с ключами `age1pq1...` (ML-KEM-768 + X25519)
+# На выходе получится .age-файл с заголовком `-> mlkem768x25519 ...`, совместимый с agenix (он использует системный age при активации)
+echo "🔐 Шифрую новый конфиг (PQ-ключ age1pq1...)..."
 age -r "$PUBKEY" -o "$SECRET" "$CONF"
 echo "✓ Секрет обновлён: $SECRET"
 
@@ -104,6 +128,5 @@ echo "🔨 Пересобираю систему (nh os switch, живой пр�
 nh os switch .#Lucerno-PC
 
 echo ""
-echo "✅ Готово! AmneziaVPN обновлена с новым сервером."
-echo "   Конфиг снова read-only (через симлинк на /run/agenix/...)."
-
+echo "✅ Готово! AmneziaVPN обновлена с новым сервером"
+echo "   Конфиг снова read-only (через симлинк на /run/agenix/...)"

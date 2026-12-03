@@ -4,6 +4,10 @@
 let
   configDir = myLib.configDirName;
 
+  # Публичный постквантовый age-ключ (единый источник — secrets/keys.nix)
+  # Экспортируется в .zshenv как $PQ_KEY — доступен во всех zsh (интерактив, скрипты, nix-shell -c). Используется для ручного шифрования секретов
+  pqKey = (import ../secrets/keys.nix).admin;
+
   # Получить алиасы из модуля aliases.nix (они определены как programs.zsh.shellAliases)
   aliases = config.programs.zsh.shellAliases or {};
   # Превратить атрибуты в строки alias
@@ -72,7 +76,7 @@ let
     HISTSIZE=10000
 
     # ====== Цвета для стандартных утилит (ls, grep, tree) ======
-    # Использует GNU dircolors. Не влияет на lsd/eza/bat — у них свои цвета.
+    # Использует GNU dircolors. Не влияет на lsd/eza/bat — у них свои цвета
     eval "$(dircolors -b)"
 
     # ====== Автодополнение ======
@@ -93,11 +97,17 @@ let
   zshenvContent = pkgs.writeText ".zshenv" ''
     setopt no_global_rcs
 
-    # Идемпотентное добавление ~/.local/bin в PATH.
-    # Проверка нужна, чтобы повторный source не создал дубль.
+    # Идемпотентное добавление ~/.local/bin в PATH
     if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
       export PATH="$HOME/.local/bin:$PATH"
     fi
+
+    # ====== Постквантовый публичный ключ age ======
+    # Единый источник — secrets/keys.nix. Доступен во ВСЕХ zsh-шеллах (интерактивных, скриптах, nix-shell -c), т.к. .zshenv читается всегда
+    #   age -d -i ~/.config/agenix/keys-pq.txt имя.age > /tmp/f
+    #   $EDITOR /tmp/f
+    #   age -e -r "$PQ_KEY" -o имя.age < /tmp/f && shred -u /tmp/f
+    export PQ_KEY="${pqKey}"
   '';
 
 in
