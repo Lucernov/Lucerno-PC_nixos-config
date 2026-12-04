@@ -123,7 +123,7 @@
         "https://cache.nixos-cuda.org?priority=20"                                                          # Специализированный CUDA-кэш
         "https://adithyagenie.cachix.org?priority=25"                                                       # Кэш готовых сборок Blender с CUDA (от adithyagenie, экономит время компиляции)
         "https://nix-community.cachix.org?priority=30"                                                      # Кэш Nix Community
-        "https://mirror.yandex.ru/nixos?priority=35"                                                        # Зеркало cache.nixos.org от Яндекса
+      # "https://mirror.yandex.ru/nixos?priority=35"                                                        # Зеркало cache.nixos.org от Яндекса
         "https://cache.nixos.org?priority=40"                                                               # Основной кэш NixOS
       # "https://devenv.cachix.org"                                                                         # Кеш для сред разработки (devenv)
       # "https://chaotic-nyx.cachix.org"                                                                    # Дополнительный кеш с большим количеством популярных пакетов
