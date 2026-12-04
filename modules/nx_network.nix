@@ -9,7 +9,7 @@
 #   2. networking.networkmanager.enable — включение NetworkManager
 #   3. Опции config.networking.lan.* (подсеть, шлюз, MAC и т.д.) Потребители: nx_samba.nix, nx_fail2ban.nix, этот же файл (Wi-Fi)
 #   4. Опция config.networking.libvirtSubnet.subnet (подсеть virbr0) Потребители: nx_fail2ban.nix, nx_qemu.nix
-#   5. Декларативный Wi-Fi-профиль через NetworkManager.ensureProfiles Пароль подставляется из agenix-секрета "wifi-password"
+#   5. Декларативный Wi-Fi-профиль через NetworkManager.ensureProfiles
 #
 # ⚠️  ПРИ СМЕНЕ ИМЕНИ ПК — ПРАВИТЬ mylib.nix → hostName
 #     Здесь только ссылка на mylib.hostName, литерала нет
@@ -17,23 +17,21 @@
 # ⚠️  ПРИ СМЕНЕ РОУТЕРА / ПОДСЕТИ — ПРАВИТЬ ТОЛЬКО networking.lan.base
 #     Все производные значения (subnet, gateway, hostIp, sambaAllow) вычисляются из base автоматически
 #
-# ⚠️  ПРИ СМЕНЕ ПАРОЛЯ WI-FI:
+# ⚠️  ПРИ СМЕНЕ SSID ИЛИ ПАРОЛЯ WI-FI:
 #     cd ~/nixos-config/secrets
-#     ragenix -e wifi-password.age -i ~/.config/agenix/keys.txt
-#     # содержимое ОБЯЗАТЕЛЬНО в формате KEY=VALUE:
+#     age -d -i ~/.config/agenix/keys-pq.txt wifi-password.age > /tmp/wifi-secret.txt
+#     $EDITOR /tmp/wifi-secret.txt
+#     # файл ОБЯЗАТЕЛЬНО в формате KEY=VALUE, обе переменные нужны:
+#     #     WIFI_SSID=Имя_сети
 #     #     WIFI_PASSWORD=новый_пароль
+#     age -e -r "$PQ_KEY" -o wifi-password.age < /tmp/wifi-secret.txt
+#     shred -u /tmp/wifi-secret.txt
 #     local-up
 #
-# 📌 agenix-секрет "wifi-password" обязан быть в формате "KEY=VALUE", потому что он используется как EnvironmentFile для envsubst
-#    Если положить просто "08071984" — в профиле получится psk=$WIFI_PASSWORD (пустая подстановка) и Wi-Fi НЕ подключится
-#
-# Как узнать свои значения:
-#   ip -br -4 addr              → первые 3 октета → networking.lan.base
-#   ip route | grep default     → шлюз (обычно .1)
-#   ip -br link                 → имя интерфейса (wlp2s0 / enp4s0)
-#   ip link show wlp2s0         → MAC-адрес
-#   nmcli -t -f NAME,TYPE,DEVICE connection show --active | grep 802-11-wireless
-#                               → имя текущего Wi-Fi-профиля (SSID)
+# 📌 agenix-секрет "wifi-password" обязан быть в формате "KEY=VALUE", потому что он используется как EnvironmentFile для envsubst. Нужны ОБЕ переменные:
+#      - WIFI_SSID     → подставляется в connection.id и wifi.ssid
+#      - WIFI_PASSWORD → подставляется в wifi-security.psk
+#    Если какой-то переменной нет — envsubst оставит литерал $WIFI_..., и Wi-Fi не подключится
 { config, lib, myLib, ... }:
 let
   # ─────────────────────────────────────────────────────────────
@@ -42,16 +40,14 @@ let
   # ─────────────────────────────────────────────────────────────
   baseDefault = "192.168.0";
 
-  # Псевдоним для config.networking.lan — используется в дефолтах опций.
-  # Благодаря ленивой вычисляемости, если пользователь переопределит
-  # networking.lan.base, все производные пересчитаются автоматически.
+  # Псевдоним для config.networking.lan — используется в дефолтах опций
+  # Благодаря ленивой вычисляемости, если пользователь переопределит networking.lan.base, все производные пересчитаются автоматически
   cfg = config.networking.lan;
 in
 {
   # ========== Опции: networking ==========
-  # lan.* и libvirtSubnet.* объявлены под общим деревом networking — модульная
-  # система сольёт их с системными опциями networking точно так же, как если
-  # писать двумя раздельными блоками options.networking.lan / .libvirtSubnet
+  # lan.* и libvirtSubnet.* объявлены под общим деревом networking — модульная система сольёт их с системными опциями networking точно так же,
+  # как если писать двумя раздельными блоками options.networking.lan / .libvirtSubnet
   options.networking = with lib; {
     # ─────────────────────────────────────────────────────────────
     # Локальная сеть /24
@@ -98,10 +94,10 @@ in
         default = "30:05:05:49:21:09";
         description = "MAC-адрес интерфейса. Используется для резервации IP на роутере";
       };
-      ssid = mkOption {
+      profileName = mkOption {
         type = types.str;
-        default = "Pautinko-Lucerno";
-        description = "Имя Wi-Fi сети (SSID). Совпадает с именем профиля NetworkManager";
+        default = "home-wifi";
+        description = "Имя файла профиля NetworkManager (.nmconnection)";
       };
     };
 
@@ -136,22 +132,24 @@ in
       # 2. Декларативный Wi-Fi-профиль через environmentFiles
       #
       #    Механика:
-      #      a) NixOS генерирует шаблон профиля с плейсхолдером psk=$WIFI_PASSWORD
+      #      a) NixOS генерирует шаблон профиля с плейсхолдерами connection.id=$WIFI_SSID, wifi.ssid=$WIFI_SSID, wifi-security.psk=$WIFI_PASSWORD
       #      b) ensure-profiles.service прогоняет шаблон через envsubst, подставляя значения из EnvironmentFile
-      #      c) EnvironmentFile — это agenix-секрет "wifi-password" (поэтому он обязан быть в формате WIFI_PASSWORD=...)
-      #      d) Готовый профиль пишется в /run/NetworkManager/system-connections/
+      #      c) EnvironmentFile — это agenix-секрет "wifi-password" (поэтому он обязан быть в формате KEY=VALUE с обеими переменными:
+      #          WIFI_SSID=... и WIFI_PASSWORD=...)
+      #      d) Готовый профиль пишется в /run/NetworkManager/system-connections/ под именем <profileName>.nmconnection
       #
-      #    /run — tmpfs, при загрузке создаётся заново из Nix + agenix.
+      #    /run — tmpfs, при загрузке создаётся заново из Nix + agenix
       #    /etc/NetworkManager/system-connections/ (persistent) имеет ПРИОРИТЕТ над /run. Поэтому старый GUI-профиль с тем же SSID нужно один раз удалить при миграции:
-      #    sudo nmcli connection delete "<UUID старого профиля>"
+      #      sudo nmcli connection delete "<UUID старого профиля>"
       # ─────────────────────────────────────────────────────────────
       networkmanager.ensureProfiles = {
-        # Секрет как EnvironmentFile: envsubst возьмёт из него WIFI_PASSWORD
+        # Секрет как EnvironmentFile: envsubst возьмёт из него WIFI_SSID и WIFI_PASSWORD
         environmentFiles = [ config.age.secrets."wifi-password".path ];
 
-        profiles."${cfg.ssid}" = {
+        # profileName ("home-wifi") — ТОЛЬКО имя файла .nmconnection. Больше нигде это значение не используется
+        profiles."${cfg.profileName}" = {
           connection = {
-            id                   = cfg.ssid;
+            id                   = "$WIFI_SSID";       # Отображаемое имя профиля в nmcli/GUI = реальный SSID из секрета
             type                 = "802-11-wireless";  # ⚠️ не "wifi" — NM отвергнет
             interface-name       = cfg.iface;
             autoconnect          = true;
@@ -159,12 +157,13 @@ in
           };
           wifi = {
             mode = "infrastructure";
-            ssid = cfg.ssid;
+            # SSID — из agenix-секрета, подставит envsubst
+            ssid = "$WIFI_SSID";
             # band = "a";   # 5 GHz принудительно; раскомментировать при association timeout
           };
           wifi-security = {
             key-mgmt = "wpa-psk";
-            # $WIFI_PASSWORD развернёт envsubst из /run/agenix/wifi-password.
+            # $WIFI_PASSWORD развернёт envsubst из /run/agenix/wifi-password
             # В результирующем файле будет psk=<реальный_пароль> без psk-flags
             psk = "$WIFI_PASSWORD";
           };

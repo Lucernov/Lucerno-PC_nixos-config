@@ -158,8 +158,11 @@ in
     #
     # 4. Перезапустить сервис: sudo systemctl restart rclone-yandex
     #
-    # 5. Обновить секрет agenix:
-    #    cd ~/nixos-config/secrets && ragenix -e rclone-conf.age -i ~/.config/agenix/keys.txt
+    # 5. Обновить секрет agenix (PQ-ключ, ragenix не умеет):
+    #    cd ~/nixos-config/secrets
+    #    age -d -i ~/.config/agenix/keys-pq.txt rclone-conf.age > /tmp/rc
+    #    $EDITOR /tmp/rc
+    #    age -e -r "$PQ_KEY" -o rclone-conf.age < /tmp/rc && shred -u /tmp/rc
     #
     # Токен Полигона действует около года. После истечения срока процедуру нужно повторить
     # =========================================================================
