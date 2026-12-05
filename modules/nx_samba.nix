@@ -52,11 +52,12 @@
 
     # ========== Avahi — обнаружение в macOS / Linux (Bonjour) ==========
     avahi = {
-      enable   = true;                                         # Включить сервис Avahi (Zeroconf)
-      nssmdns4 = true;                                         # Поддержка .local доменов в NSS
-      publish = {
-        enable       = true;                                   # Публиковать службы
-        userServices = true;                                   # Публиковать пользовательские .service файлы
+      enable   = true;                                            # Включить сервис Avahi (Zeroconf)
+      nssmdns4 = true;                                            # Поддержка .local доменов в NSS
+      settings.publish = {
+        disable-publishing = false;                               # Публиковать службы
+        disable-user-service-publishing = false;                  # Публиковать пользовательские .service файлы
+        publish-addresses = true;                                 # побочный эффект userServices = true (анонс IP-адресов)
       };
     };
   };

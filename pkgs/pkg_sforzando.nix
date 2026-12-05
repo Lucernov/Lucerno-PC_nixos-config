@@ -20,8 +20,8 @@
 , libpulseaudio
 , gtk3
 , gtkmm3
-, glibmm
-, libsigcxx
+, glibmm_2_4                                                      # было glibmm — алиас удалён в 26.11 (нужен ABI 2.4, его тянет gtkmm3)
+, libsigcxx_2_0                                                   # было libsigcxx — переименован по ABI
 , libxcb-util
 , versions
 , zenity  # Утилита для графических диалогов (GTK). Требуется Sforzando для выбора папки Aria Engine при первом запуске
@@ -59,8 +59,8 @@ stdenv.mkDerivation {
     libpulseaudio
     gtk3
     gtkmm3
-    glibmm
-    libsigcxx
+    glibmm_2_4                                                        # GTKmm3 → glibmm-2.4 (2.66.x), НЕ 2.68
+    libsigcxx_2_0                                                     # glibmm-2.4 → libsigc++-2.0
   ];
 
   # Собирать нечего: пакет — это готовые бинарники из .deb.
