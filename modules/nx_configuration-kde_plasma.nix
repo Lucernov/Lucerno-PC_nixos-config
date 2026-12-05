@@ -22,26 +22,6 @@
       LANGUAGE = "ru_RU.UTF-8";                                     # Дополнительный язык
       QT_QPA_PLATFORMTHEME = "kde";                                 # Тема Qt для приложений
     };
-
-    # ========== Настройка фона SDDM ==========
-    systemPackages = with pkgs; [
-      (writeTextDir "share/sddm/themes/breeze/theme.conf.user" ''
-        [General]
-        background=${myLib.wallpaperPath}
-      '')
-    ];
-  };
-
-  # ========== Установка обоев при старте сессии (от пользователя) ==========
-  # Если plasma-manager научится задавать обои, этот сервис можно будет убрать
-  systemd.user.services.set-wallpaper = {
-    description = "Set Plasma wallpaper";
-    after = [ "graphical-session.target" ];
-    wantedBy = [ "graphical-session.target" ];
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${pkgs.kdePackages.plasma-workspace}/bin/plasma-apply-wallpaperimage ${myLib.wallpaperPath}";
-    };
   };
 
   # ========== Настройки корзины ==========

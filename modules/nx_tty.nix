@@ -9,16 +9,14 @@
 #
 # Разрешение framebuffer (xres/yres) вынесено в mylib.consoleResolution — при смене основного монитора правится одна строка в mylib.nix, а не здесь. Значение должно совпадать с родным разрешением монитора
 { pkgs, myLib, ... }:
-
 let
   inherit (myLib) consoleResolution;
 in
-
 {
   systemd.services.fbset-tty = {
     description = "Set framebuffer console resolution to ${toString consoleResolution.x}x${toString consoleResolution.y}";
     wantedBy = [ "multi-user.target" ];
-    after = [ "systemd-udev-settle.service" ];
+    after = [ "systemd-udevd.service" ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
