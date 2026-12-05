@@ -231,13 +231,14 @@ in
     # ========== НАСТРОЙКИ INITRD (начальный загрузочный образ) ==========
     initrd = {
       systemd = {
-        enable = true;                                                      # Использовать systemd в initrd вместо скриптов
         services.plymouth-start = {
           after = [ "systemd-modules-load.service" ];                       # Plymouth стартует ПОСЛЕ загрузки модулей из initrd (nvidia, nvidia_modeset, nvidia_drm)
           requires = [ "systemd-modules-load.service" ];                    # Жёсткая зависимость: если modules-load не отработает, Plymouth не запустится
         };
       };
-      verbose = false;                                                      # Отключить подробный вывод сообщений initrd (делает загрузку более чистой и быстрой)
+      # verbose = false;                                                    # УДАЛЕНО в 26.11 (scripted stage 1). Тихая загрузка теперь задаётся только через
+                                                                            # kernelParams "quiet", "rd.systemd.show_status=auto", "rd.udev.log_priority=3"
+                                                                            # и boot.consoleLogLevel = 3 — всё это уже прописано выше в этом файле
       supportedFilesystems = [ "exfat" ];                                   # Поддержка exFAT для внешних USB-дисков
       kernelModules = [                                                     # Модули, загружаемые на раннем этапе (initrd)
         "nvidia"                                                            # Основной драйвер NVIDIA

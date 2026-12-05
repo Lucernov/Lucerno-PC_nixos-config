@@ -94,19 +94,12 @@
   };
 
   # ========== Логи ==========
-  services = {
-    journald.extraConfig = ''
-      # максимальный общий размер постоянных логов (в /var/log/journal)
-      SystemMaxUse=300M
-      # максимальный размер одного файла журнала (ротация происходит при достижении этого размера)
-      SystemMaxFileSize=100M
-      # аналогично для временных логов (в /run/log/journal), которые хранятся до перезагрузки
-      RuntimeMaxUse=300M
-      # размер одного файла для runtime-логов
-      RuntimeMaxFileSize=100M
-      # автоматическая очистка по времени (7 дней)
-      SystemMaxRetentionSec=7d
-    '';
+  services.journald.settings.Journal = {
+    SystemMaxUse          = "300M";   # максимальный объём постоянных логов (/var/log/journal)
+    SystemMaxFileSize     = "100M";   # максимальный размер одного файла журнала
+    RuntimeMaxUse         = "300M";   # то же для временных логов (/run/log/journal)
+    RuntimeMaxFileSize    = "100M";   # размер одного файла для runtime-логов
+    SystemMaxRetentionSec = "7d";     # автоочистка по времени (7 дней)
   };
 
   # ========== Базовые настройки Nix ==========
