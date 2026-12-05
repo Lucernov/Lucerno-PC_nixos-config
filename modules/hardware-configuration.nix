@@ -240,9 +240,9 @@ in
                                                                             # и boot.consoleLogLevel = 3 — всё это уже прописано выше в этом файле
       supportedFilesystems = [ "exfat" ];                                   # Поддержка exFAT для внешних USB-дисков
       kernelModules = [                                                     # Модули, загружаемые на раннем этапе (initrd)
-        "nvidia"                                                            # Основной драйвер NVIDIA
-        "nvidia_modeset"                                                    # Kernel Mode Setting. Задать разрешение, частоту обновления и формат вывода на уровне ядра, а не через пользовательские утилиты (необходимо для Wayland)
-        "nvidia_drm"                                                        # Интеграция NVIDIA с DRM (Direct Rendering Manager)
+        "nvidia-open"                                                       # Основной драйвер NVIDIA
+        "nvidia-open-modeset"                                               # Kernel Mode Setting. Задать разрешение, частоту обновления и формат вывода на уровне ядра, а не через пользовательские утилиты (необходимо для Wayland)
+        "nvidia-open-drm"                                                   # Интеграция NVIDIA с DRM (Direct Rendering Manager)
       ];
       availableKernelModules = [                                            # Модули, которые могут быть загружены динамически при обнаружении оборудования
         "vmd"                                                               # Intel Volume Management Device (для NVMe и RAID)
