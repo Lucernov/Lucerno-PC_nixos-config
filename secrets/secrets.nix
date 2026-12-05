@@ -21,7 +21,7 @@
 # Посмотреть / отредактировать существующий секрет:
 #   cd ~/nixos-config/secrets
 #   age -d -i ~/.config/agenix/keys-pq.txt github-token.age > /tmp/f
-#   $EDITOR /tmp/f
+#   nano /tmp/f
 #   age -e -r "$PQ_KEY" -o github-token.age < /tmp/f && shred -u /tmp/f
 #
 # Конкретные примеры
@@ -30,11 +30,6 @@
 #   # заменить на: access-tokens = github.com=ghp_НОВЫЙ_ТОКЕН
 #   age -e -r "$PQ_KEY" -o github-token.age < /tmp/gh && shred -u /tmp/gh
 #
-# Сменить git credentials:
-#   age -d -i ~/.config/agenix/keys-pq.txt git-credentials.age > /tmp/gc
-#   # заменить на: https://Lucernov:НОВЫЙ_ТОКЕН@github.com
-#   age -e -r "$PQ_KEY" -o git-credentials.age < /tmp/gc && shred -u /tmp/gc
-#
 # Сменить пароль пользователя:
 #   1. Сгенерировать новый хеш:  mkpasswd -m yescrypt
 #      (ввести пароль дважды, скопировать $y$j9T$...)
@@ -42,16 +37,6 @@
 #        age -d -i ~/.config/agenix/keys-pq.txt lucerno-password.hash.age > /tmp/pw
 #        # вставить новый хеш
 #        age -e -r "$PQ_KEY" -o lucerno-password.hash.age < /tmp/pw && shred -u /tmp/pw
-#
-# Обновить rclone.conf (например, после `rclone config reconnect`):
-#   age -d -i ~/.config/agenix/keys-pq.txt rclone-conf.age > /tmp/rc
-#   # заменить содержимое на новый ~/.config/rclone/rclone.conf
-#   age -e -r "$PQ_KEY" -o rclone-conf.age < /tmp/rc && shred -u /tmp/rc
-#
-# Обновить AmneziaVPN.conf:
-#   age -d -i ~/.config/agenix/keys-pq.txt amneziavpn-conf.age > /tmp/av
-#   # вставить новый конфиг целиком
-#   age -e -r "$PQ_KEY" -o amneziavpn-conf.age < /tmp/av && shred -u /tmp/av
 
 let
   keys = import ./keys.nix;
