@@ -6,6 +6,20 @@ let
   superfly = pkgs.callPackage ./pkg_SuperflyDSP.nix { inherit versions; };                                                       # SuperflyDSP: один .nix-файл возвращает ТРИ плагина (lostSamplers, lostTapes, lostVinyls)
 in
 {
+  # Обёртка для JACK-приложений: подсовываем PipeWire-реализацию libjack ТОЛЬКО этому процессу
+  # Замена глобальному services.pipewire.jack.enable (заdeprecated в 26.11 из-за global impurity через LD_LIBRARY_PATH). Работает и при запуске из меню KDE
+  jackWrap = pkg: pkgs.symlinkJoin {
+    name = "${pkgs.lib.getName pkg}-pw-jack";
+    paths = [ pkg ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      for b in $out/bin/*; do
+        [ -f "$b" ] || continue
+        wrapProgram "$b" --prefix LD_LIBRARY_PATH : "${pkgs.pipewire.jack}/lib"
+      done
+    '';
+  };
+
   lucerno-packages = {
     # ====== Обёртки над пакетами nixpkgs ======
     reaper = pkgs.callPackage ./wrap_reaper.nix {

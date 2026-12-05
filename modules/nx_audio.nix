@@ -32,7 +32,6 @@ in
       enable = true;                                                                # Включить PipeWire как основной звуковой сервер
       alsa.enable = true;                                                           # Поддержка ALSA (эмуляция для старых приложений)
       alsa.support32Bit = true;                                                     # Поддержка 32-битных ALSA-клиентов (для игр и старого софта)
-      jack.enable = true;                                                           # JACK-совместимость (PipeWire как JACK-сервер)
       pulse.enable = true;                                                          # Включить pipewire-pulse — эмуляцию сервера PulseAudio поверх PipeWire
       wireplumber.enable = true;                                                    # WirePlumber — менеджер сессий для PipeWire (более современный, чем старый media-session)
       extraLv2Packages = with pkgs; [                                               # Позволяет PipeWire загружать LV2-плагины как filter-chain (обработка сигнала на уровне звукового сервера, а не в DAW)

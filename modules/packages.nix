@@ -264,6 +264,7 @@
     yabridgectl                                                   # Утилита для управления yabridge (сканирование, синхронизация)
     winetricks                                                    # Вспомогательный скрипт для настройки Wine (установка DLL, зависимостей)
     coppwr                                                        # Графическая утилита для управления PipeWire
+    pipewire.jack                                                 # pw-jack + PipeWire-реализация libjack — для приложений, грузящих JACK через dlopen
       # --- Синтезаторы и Сэмплеры ---
     vital                                                         # Синтезатор FM (VST-плагин)
     lucerno-packages.ostirus                                      # Эмуляция синтезатора Access Virus TI (CLAP)
@@ -281,12 +282,12 @@
     lucerno-packages.mtpdk                                        # Лёгкий плагин ударной установки MT-PowerDrumKit 2 есть много пресетов партий
     lucerno-packages.drumlabooh                                   # LV2-сэмплер ударных с несколькими наборами (drumlabooh)
     lucerno-packages.drum-locker                                  # Плагин ударной установки Drum Locker
-    drumgizmo                                                     # Многоканальный сэмплер барабанов (сырые барабашки)
+    (jackWrap drumgizmo)                                          # Многоканальный сэмплер барабанов; standalone и dgvalidator линкуются с libjack
     drumkv1                                                       # Old-school сэмплер ударных (LV2) в стиле старых драм-машин со стерео-эффектами
-    geonkick                                                      # Синтезатор барабанов
+    (jackWrap geonkick)                                           # Синтезатор барабанов; standalone — JACK-клиент
       # --- Гитарные процессоры и усилители ---
     lucerno-packages.amp-locker                                   # Плагин, эмулирующий стек гитарного тракта Amp-Locker
-    ratatouille-lv2                                               # плагин для загрузки и микширования нейросетевых моделей гитарных усилителей (аналог Neural Amp Model)
+    (jackWrap ratatouille-lv2)                                    # Нейросетевые гитарные усилители; standalone Ratatouille — JACK-клиент (аналог Neural Amp Model)
     fretboard                                                     # Гитарный гриф (примеры построения аккордов)
     lingot                                                        # Гитарный тюнер
       # --- Секвенсоры и генераторы ---
@@ -294,7 +295,7 @@
     lucerno-packages.music-pattern-generator                      # Music Pattern Generator – визуальный MIDI-секвенсор (NW.js)
       # --- Эффекты (обработка звука) ---
     lsp-plugins                                                   # Набор LSP: EQ, компрессоры, лимитеры, meters
-    x42-plugins                                                   # Meters, EQ, компрессоры и другие LV2-плагины от Robin Gareus (Ardour dev)
+    (jackWrap x42-plugins)                                        # LV2-плагины Robin Gareus + 12 standalone JACK-приложений (tuna, meter, fil4, ...)
     lucerno-packages.tdr-nova                                     # TDR Nova — параллельный динамический эквалайзер от Tokyo Dawn Labs (VST2 + VST3)
     lucerno-packages.relic-clap                                   # Relic Free Audio Plugin Suite (компрессоры и прочее для сведения и мастеринга)
     lucerno-packages.air-g-plugins                                # Коллекция VST3-плагинов на основе Airwindows для микширования и мастеринга + педали еще туда засунул
