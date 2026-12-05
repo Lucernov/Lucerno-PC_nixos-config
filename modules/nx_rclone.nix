@@ -34,6 +34,9 @@ in
       [General]
       exclude filters=/mnt/www-GoogleDrive/,/mnt/www-OneDrive/,/mnt/www-YandexDisk/
     ''))
+    # --- VFS-кэш rclone на HDD (не на системном SSD) ---
+    (myLib.mkDir "/mnt/archiv/SYS")
+    (myLib.mkDir "/mnt/archiv/SYS/rclone-cache")
   ];
 
   systemd.services = {
@@ -79,6 +82,7 @@ in
         # ---------- Команда запуска rclone ----------
         ExecStart = ''${pkgs.rclone}/bin/rclone mount gdrive: /mnt/www-GoogleDrive \
           --config=${home}/.config/rclone/rclone.conf \
+          --cache-dir /mnt/archiv/SYS/rclone-cache \
           --vfs-cache-mode full \
           --allow-other \
           --allow-non-empty \
@@ -121,6 +125,7 @@ in
         # ---------- Команда запуска rclone ----------
         ExecStart = ''${pkgs.rclone}/bin/rclone mount onedrive: /mnt/www-OneDrive \
           --config=${home}/.config/rclone/rclone.conf \
+          --cache-dir /mnt/archiv/SYS/rclone-cache \
           --vfs-cache-mode full \
           --allow-other \
           --allow-non-empty \
@@ -189,6 +194,7 @@ in
         # ---------- Команда запуска rclone ----------
         ExecStart = ''${pkgs.rclone}/bin/rclone mount yandex: /mnt/www-YandexDisk \
           --config=${home}/.config/rclone/rclone.conf \
+          --cache-dir /mnt/archiv/SYS/rclone-cache \
           --vfs-cache-mode full \
           --allow-other \
           --allow-non-empty \
