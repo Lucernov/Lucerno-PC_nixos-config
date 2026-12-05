@@ -195,6 +195,7 @@ in
     '';
 
     kernelParams = [                                                        # Параметры, передаваемые ядру при загрузке (через командную строку)
+      "nvidia_drm.fbdev=1"                                                  # Включить фреймбуфер через DRM (для консоли и раннего вывода)
       "initcall_blacklist=simpledrm_platform_driver_init"                   # Запретить загрузку simpledrm (убирает конфликт с simpledrm для работы TTY)
       "fbcon=font:TER16x32"                                                 # Установить шрифт консоли: TER16x32 (высокое разрешение, 16x32 пикселя)
       "quiet"                                                               # Убрать сообщения консол на стадии загрузки
@@ -240,9 +241,9 @@ in
                                                                             # и boot.consoleLogLevel = 3 — всё это уже прописано выше в этом файле
       supportedFilesystems = [ "exfat" ];                                   # Поддержка exFAT для внешних USB-дисков
       kernelModules = [                                                     # Модули, загружаемые на раннем этапе (initrd)
-        "nvidia-open"                                                       # Основной драйвер NVIDIA
-        "nvidia-open-modeset"                                               # Kernel Mode Setting. Задать разрешение, частоту обновления и формат вывода на уровне ядра, а не через пользовательские утилиты (необходимо для Wayland)
-        "nvidia-open-drm"                                                   # Интеграция NVIDIA с DRM (Direct Rendering Manager)
+        "nvidia"                                                       # Основной драйвер NVIDIA
+        "nvidia_modeset"                                               # Kernel Mode Setting. Задать разрешение, частоту обновления и формат вывода на уровне ядра, а не через пользовательские утилиты (необходимо для Wayland)
+        "nvidia_drm"                                                   # Интеграция NVIDIA с DRM (Direct Rendering Manager)
       ];
       availableKernelModules = [                                            # Модули, которые могут быть загружены динамически при обнаружении оборудования
         "vmd"                                                               # Intel Volume Management Device (для NVMe и RAID)
@@ -290,6 +291,7 @@ in
       package = pkgs.usbmuxd2;                                              # Использовать альтернативную реализацию usbmuxd2 (лучше совместима с новыми версиями iOS, чем стандартный usbmuxd)
     };
     fwupd.enable = true;                                                    # Включить демон fwupd для автоматического обновления прошивок устройств (UEFI, USB, диски и др.)
+    xserver.videoDrivers = [ "nvidia" ];                                    # Использовать проприетарный драйвер NVIDIA (NVIDIA RTX 3070)
   };
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";                      # Архитектура системы (x86_64). mkDefault позволяет переопределить извне, если потребуется
