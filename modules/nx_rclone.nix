@@ -91,7 +91,7 @@ in
           --buffer-size 32M \
           --async-read=true \
           --drive-use-trash=false'';
-        ExecStop = "/run/current-system/sw/bin/fusermount -u /mnt/www-GoogleDrive"; # Команда размонтирования
+        ExecStop = "/run/current-system/sw/bin/fusermount3 -u /mnt/www-GoogleDrive"; # Команда размонтирования
         Restart = "on-failure";                                                     # Перезапускать при сбое
         RestartSec = 5;                                                             # Задержка перед перезапуском (5 секунд)
       };
@@ -132,7 +132,7 @@ in
           --vfs-cache-max-size 10G \
           --buffer-size 32M \
           --async-read=true'';
-        ExecStop = "/run/current-system/sw/bin/fusermount -u /mnt/www-OneDrive";   # Команда размонтирования
+        ExecStop = "/run/current-system/sw/bin/fusermount3 -u /mnt/www-OneDrive";   # Команда размонтирования
         Restart = "on-failure";                                                    # Перезапускать при сбое
         RestartSec = 5;                                                            # Задержка перед перезапуском (5 секунд)
       };
@@ -200,7 +200,7 @@ in
           --vfs-cache-max-size 10G \
           --buffer-size 32M \
           --async-read=true'';
-        ExecStop = "/run/current-system/sw/bin/fusermount -u /mnt/www-YandexDisk";     # Команда размонтирования
+        ExecStop = "/run/current-system/sw/bin/fusermount3 -u /mnt/www-YandexDisk";     # Команда размонтирования
         Restart = "on-failure";                                                    # Перезапускать при сбое
         RestartSec = 5;                                                            # Задержка перед перезапуском (5 секунд)
       };

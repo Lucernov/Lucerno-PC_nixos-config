@@ -26,7 +26,7 @@
       sync   = "cd ${myLib.home}/${myLib.configDirName} && git add -A && (git commit -m \"$(date '+%Y-%m-%d %H:%M:%S')\" || true) && git push"; # синхронизировать конфиг с Git
       update = "cd ${myLib.home}/${myLib.configDirName} && git add -A && (git commit -m \"pre-rebuild\" || true) && git push && nh os switch";  # пересобрать NixOS без обновления входов
       local-up = "cd ${myLib.home}/${myLib.configDirName} && sudo nixos-rebuild switch --flake .#Lucerno-PC --offline 2>&1 | tee /tmp/rebuild.log | tail -60";  # пересобрать NixOS без обращений в интернет
-      upgrade = "cd ${myLib.home}/${myLib.configDirName} && git add -A && (git commit -m \"pre-upgrade: $(date '+%Y-%m-%d %H:%M:%S')\" || true) && git push && (nh os switch --update && git add flake.lock && (git commit -m \"upgrade: $(date '+%Y-%m-%d %H:%M:%S')\" || true) && git push) || (echo '⚠️  Сборка упала! Откатываю flake.lock...' && git checkout HEAD -- flake.lock && nh os switch)";  # пересобрать NixOS с обновлением flake.lock
+      upgrade = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/upgrade.sh";  # Обновление входов + пересборка; ошибки git не ломают логику сборки
       prefetch = "cd ${myLib.home}/${myLib.configDirName} && nix flake archive . --option substituters \"\" --option connect-timeout 10"; # Прогрев flake-входов с GitHub, минуя substituters, если они недоступны
       clean = "nh clean all --keep 2 && nh os switch";  # очистить старые поколения и переключиться
 
@@ -135,7 +135,7 @@
 
       # ========== Облачные диски ==========
       clouds-restart = "sudo systemctl restart rclone-gdrive rclone-onedrive rclone-yandex && echo '✅ Облачные диски перезапущены'"; # Перезапустить все сервисы rclone
-      clouds-unmount = "sudo fusermount -uz /mnt/www-GoogleDrive /mnt/www-OneDrive /mnt/www-YandexDisk 2>/dev/null; echo '✅ Монтирования очищены'"; # Принудительно размонтировать (если зависло)
+      clouds-unmount = "sudo fusermount3 -uz /mnt/www-GoogleDrive /mnt/www-OneDrive /mnt/www-YandexDisk 2>/dev/null; echo '✅ Монтирования очищены'"; # Принудительно размонтировать (если зависло)
 
       # ========== Включение-отключение проектора ==========
       cinema-on  = "kscreen-doctor output.HDMI-A-1.enable output.HDMI-A-1.mode.1 output.HDMI-A-1.position.2560,360";
