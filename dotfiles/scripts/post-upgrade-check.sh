@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -uo pipefail
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
+ok()   { echo -e "  ${GREEN}✓${NC} $1"; }
+fail() { echo -e "  ${RED}✗${NC} $1"; }
+warn() { echo -e "  ${YELLOW}⚠${NC} $1"; }
+
+echo "=== 1. СИСТЕМА ==="
+[[ "$(systemctl is-system-running)" == "running" ]] && ok "systemd running" || fail "systemd: $(systemctl is-system-running)"
+failed=$(systemctl --failed --no-legend | wc -l)
+[[ $failed -eq 0 ]] && ok "нет failed-юнитов" || fail "failed: $failed"
+
+echo "=== 2. NVIDIA ==="
+[[ -c /dev/nvidia0 ]] && ok "nvidia0 device" || fail "/dev/nvidia0 missing"
+drv=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null)
+[[ -n "$drv" ]] && ok "driver $drv" || fail "nvidia-smi"
+
+echo "=== 3. АУДИО ==="
+pgrep -x pipewire >/dev/null && ok "pipewire" || fail "pipewire"
+pgrep -x wireplumber >/dev/null && ok "wireplumber" || fail "wireplumber"
+[[ -e /run/current-system/sw/bin/pw-jack ]] && ok "pw-jack доступен" || fail "pw-jack"
+
+echo "=== 4. СЕТЬ ==="
+ping -c1 -W2 github.com >/dev/null 2>&1 && ok "DNS + github.com" || fail "нет связи с github"
+nmcli -t -f STATE g | grep -q connected && ok "NetworkManager connected" || warn "NM не connected"
+
+echo "=== 5. ОБЛАКА (rclone) ==="
+for s in rclone-gdrive rclone-onedrive rclone-yandex; do
+  systemctl is-active --quiet $s && ok "$s" || fail "$s"
+done
+[[ -x /run/current-system/sw/bin/fusermount3 ]] && ok "fusermount3" || fail "fusermount3"
+
+echo "=== 6. НЕЙРОСЕТИ ==="
+systemctl --user is-active --quiet ollama && ok "ollama" || warn "ollama (не автозапускается)"
+systemctl --user is-active --quiet comfyui && ok "comfyui" || warn "comfyui (не автозапускается)"
+
+echo "=== 7. BTRFS ==="
+errs=$(sudo btrfs device stats / 2>/dev/null | awk '{sum+=$NF} END{print sum}')
+[[ "$errs" == "0" ]] && ok "btrfs без ошибок" || warn "btrfs errors: $errs"
+
+echo "=== 8. АГЕНИКС ==="
+[[ -f /run/agenix/github-token ]] && ok "секреты расшифрованы" || fail "agenix"
+
+echo ""
+echo "Готово. Если есть ✗ — разбираем по одному."

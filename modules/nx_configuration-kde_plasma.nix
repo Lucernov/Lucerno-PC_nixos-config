@@ -5,7 +5,7 @@
   services = {
     displayManager = {                                              # Настройка дисплейного менеджера SDDM
       plasma-login-manager.enable = true;                           # Включить Plasma Login Manager (экран входа в KDE Plasma)
-      defaultSession = "plasma";                                    # Указать, какая сессия рабочего стола будет запускаться по умолчанию.
+      defaultSession = "plasma";                                    # Указать, какая сессия рабочего стола будет запускаться по умолчанию
       autoLogin = {                                                 # Автологин в сессию
         enable = true;
         user = myLib.userName;
@@ -33,7 +33,7 @@
   };
 
   # ========== Установка обоев при старте сессии (от пользователя) ==========
-  # Если plasma-manager научится задавать обои, этот сервис можно будет убрать.
+  # Если plasma-manager научится задавать обои, этот сервис можно будет убрать
   systemd.user.services.set-wallpaper = {
     description = "Set Plasma wallpaper";
     after = [ "graphical-session.target" ];
@@ -45,7 +45,7 @@
   };
 
   # ========== Настройки корзины ==========
-  # plasma-manager может не поддерживать все опции ktrashrc, поэтому оставляем их здесь.
+  # plasma-manager может не поддерживать все опции ktrashrc, поэтому оставляем их здесь
   systemd.tmpfiles.rules = [
     (myLib.mkLink "${myLib.home}/.config/ktrashrc" (pkgs.writeText "ktrashrc" ''
       [/home/lucerno/.local/share/Trash]
@@ -94,4 +94,11 @@
       trash_disable=true
     ''))
   ];
+
+  programs.kde-pim = {
+    enable  = true;     # база: akonadi + kdepim-runtime
+    kmail   = false;    # без классического клиента
+    kontact = false;    # без комбайна
+    merkuro = true;     # современный PIM KDE (почта/календарь/контакты, Kirigami) + бэкенд виджета «Контакты» в трее Plasma
+  };
 }

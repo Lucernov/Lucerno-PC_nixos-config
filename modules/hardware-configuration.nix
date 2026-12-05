@@ -73,14 +73,14 @@ in
     # neededForBoot = true;
     };
 
-    # HDD для музыки (sdc1, btrfs с подтомом @music)
+    # HDD для музыки (btrfs с подтомом @music)
     "/mnt/music" = {
       device = "/dev/disk/by-uuid/${musicUUID}";
       fsType = "btrfs";
       options = [ "subvol=@music" "compress=zstd" "noatime" "space_cache=v2" ];
     };
 
-  # HDD с несколькими подтомами (sdb1)
+  # HDD с несколькими подтомами
     "/mnt/archiv" = {
       device = "/dev/disk/by-uuid/${dataUUID}";
       fsType = "btrfs";

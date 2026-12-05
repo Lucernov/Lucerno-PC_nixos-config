@@ -109,7 +109,7 @@
       auto-optimise-store = true;                                                                           # Автоматически оптимизировать store (удалять дубликаты файлов)
       max-jobs = 1;                                                                                         # Максимальное количество параллельных сборок (задач Nix)
       keep-derivations = true;                                                                              # Сохранять деривации (промежуточные результаты сборки) – полезно для кэширования
-      keep-outputs = true;                                                                                  # Сохранять готовые outputs пакетов (обычно всегда true)
+      keep-outputs = false;                                                                                 # Удалять из store dev/doc/man-выходы и build-инструменты (gcc, cmake, CUDA) каждого живого поколения
       substituters = [                                                                                      # Список дополнительных кэшей (substituters), откуда Nix может скачивать готовые бинарные сборки
         "https://comfyui.cachix.org?priority=10"                                                            # Кэш готовых сборок ComfyUI (в т.ч. CUDA-wheels PyTorch) – избавляет от многочасовой компиляции из исходников
         "https://cache.flox.dev?priority=15"                                                                # Официальный кэш NVIDIA/CUDA (предотвращает компиляцию CUDA из исходников)
@@ -134,9 +134,10 @@
       # "lantian:EeAUQ+W+6r7EtwnmYjeVwx5kOGEBpjlBfPlzGlTNvHc="                                              # Публичный ключ для проверки подписей пакетов из указанного аттика.
       ];
     };
-    gc = {                                                                                                  # Настройки автоматической очистки старых поколений (garbage collection)
+    gc = {
       automatic = true;                                                                                     # Включить автоматическую сборку мусора
-      dates = "weekly";                                                                                     # Расписание: еженедельно (можно изменить на "daily", "monthly")
+      persistent = true;                                                                                    # Догонять пропущенный GC после простоя
+      dates = "weekly";                                                                                     # Расписание: еженедельно (systemd "weekly" = понедельник 00:00)
       options = "--delete-older-than 7d";                                                                   # Удалять поколения старше 7 дней
     };
   };
