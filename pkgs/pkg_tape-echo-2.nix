@@ -10,11 +10,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "tape-echo-2";
-  version = "1.0.8";
+  version = "1.1.0";
 
   src = fetchurl {
     url = "https://github.com/dusk-audio/dusk-audio-plugins/releases/download/tape-echo-2-v${finalAttrs.version}/tape-echo-2-linux.zip";
-    hash = "sha256-aYyIJcrBlUe0DNeok9G5v6wlWH7HnLMFGPZAhBI7KfM=";
+    hash = "sha256-HKOULLtxfLjCFSJB2NCk1j7GGRsi+YUTp1Qjr+Pan8c=";
   };
 
   nativeBuildInputs = [ unzip autoPatchelfHook ];

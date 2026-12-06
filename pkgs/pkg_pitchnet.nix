@@ -17,11 +17,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "pitchnet";
-  version = "0.8.1";
+  version = "1.0.2";
 
   src = fetchurl {
     url = "https://github.com/SessionLoops/PitchNet/releases/download/v${finalAttrs.version}/PitchNet-Linux-x86_64.run";
-    hash = "sha256-UsNMxBcI39HZWghLEa91EdpJe+4SrGNW/jpH5Gs34ik=";
+    hash = "sha256-/qgiqi4PL5OWtpQ1WBDbW8U2rvMijUlOhV2Adtj25Sw=";
   };
 
   nativeBuildInputs = [ autoPatchelfHook ];

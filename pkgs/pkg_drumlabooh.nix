@@ -9,11 +9,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "drumlabooh";
-  version = "13.0.0";
+  version = "14.2.0";
 
   src = fetchurl {
     url = "https://github.com/psemiletov/drumlabooh/releases/download/${finalAttrs.version}/drumlabooh.lv2.zip";
-    hash = "sha256-qHT6Wj9eYpbMTkcPzpqVnFL+qpCyUm+rYqecW40aqSQ=";
+    hash = "sha256-oXjMNJ57IlzfWHa0s+h1qd/3lo/Ixw4LFg7uz6//MEU=";
   };
 
   nativeBuildInputs = [ unzip autoPatchelfHook ];

@@ -25,11 +25,11 @@
 
 stdenv.mkDerivation rec {
   pname = "shortcircuit-xt";
-  version = "2026-11-11-d023100";
+  version = "2026-12-03-24f9b06";
 
   src = fetchurl {
     url = "https://github.com/surge-synthesizer/shortcircuit-xt/releases/download/Nightly/shortcircuit-xt-linux-${version}.zip";
-    hash = "sha256-JkcZYMhPi2coPFJmSANPIAs3GUPqijnMw4Sz0sMwzXs=";
+    hash = "sha256-YujRoua/BtBuEWyTzTNi3ABDOTnCGB2RSbFG1ICw/NU=";
   };
 
   nativeBuildInputs = [ unzip autoPatchelfHook ];
