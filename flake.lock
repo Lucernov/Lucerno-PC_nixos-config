@@ -27,11 +27,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796418372,
-        "narHash": "sha256-Q1iB6SBtDxV+tNjBN1oMID5wPwSfSMxIuUB54Fkv2UE=",
+        "lastModified": 1796521859,
+        "narHash": "sha256-VRRg8iU2puR1bAzK2wTQM/zeUAszbTU3lVVMAeUQYN8=",
         "owner": "devitek",
         "repo": "artcraft-nixos",
-        "rev": "a48427bd2a85377965a47d10fcdbb8b5c9ae92f5",
+        "rev": "432bf808a178ab8ea29d8c2c2acb95c86435e999",
         "type": "github"
       },
       "original": {
@@ -116,11 +116,11 @@
         "unstable-pkgs": "unstable-pkgs"
       },
       "locked": {
-        "lastModified": 1796476601,
-        "narHash": "sha256-bxh/rVXfHIMBDguILoleY6QIu0c3DsjhwFuU2TTzMKQ=",
+        "lastModified": 1796550209,
+        "narHash": "sha256-8v/bw+mi5oXkelMsnMnWfIgIeX6AtRxj6ZzkBd4/Fn4=",
         "owner": "adithyagenie",
         "repo": "blender-cuda-nixos",
-        "rev": "73adb8a959c175580a403c7ceeecfa56b42c0f3e",
+        "rev": "c5137b37e525708c75429bcf80b1b52967ae0654",
         "type": "github"
       },
       "original": {
@@ -263,11 +263,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796442867,
-        "narHash": "sha256-vc76y0ChESUL4pTXJ+PNvgVJLDvauOrU27hgawpK3bQ=",
+        "lastModified": 1796531802,
+        "narHash": "sha256-+nReW9+RcOIYXKHUa+m5IqMbUGK+EZjpd1BUzhmW5b4=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "945015d13ccc171a2d58cc5dff9c0ed4331549e1",
+        "rev": "5c6bfac978daf0f4a5654229381c03e61343229e",
         "type": "github"
       },
       "original": {
