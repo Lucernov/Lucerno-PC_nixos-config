@@ -1,9 +1,9 @@
 # pkgs/versions.nix шаблон sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 {
   amp-locker = {                                                        # обновляется иногда
-    version  = "1.5.6";                                                 # https://audioassault.mx/downloadAudioAssault
-    url      = "https://audioassaultdownloads.s3.amazonaws.com/AmpLocker/AmpLocker109/AmpLockerLinux.zip";
-    hash     = "sha256-pHh4SN6Vb7CFOOQD+9VFLlNch0lv4dU8EWXjSE68iv8=";
+    version = "1.6.2";                                                 # https://audioassault.mx/downloadAudioAssault
+    url = "https://audioassaultdownloads.s3.amazonaws.com/AmpLocker/AmpLocker109/AmpLockerLinux.zip";
+    hash = "sha256-DgzZZ4X/3eWdPAHVEUvcm4H3J+zurZF0xgdPi3Lh18w=";
   };
 
   drum-locker = {                                                       # обновляется иногда
@@ -52,8 +52,8 @@
 
   sforzando = {                                                         # обновляется иногда                                         !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ AUR с версионным URL !!!
     version = "1.982";                                                  # https://www.plogue.com/downloads.html
-    url     = "https://sforzando.s3.us-east-1.amazonaws.com/LINUX_plogue-sforzando_1.982_x86_64.zip";
-    hash    = "sha256-7ms1T9N1/50M4wgZaD9E07cSof5P9Tx35E3wNtqCqQA=";
+    url = "https://sforzando.s3.us-east-1.amazonaws.com/LINUX_plogue-sforzando_1.982_x86_64.zip";
+    hash = "sha256-7ms1T9N1/50M4wgZaD9E07cSof5P9Tx35E3wNtqCqQA=";
   };
 
   tal-vocoder-2 = {                                                     # обновляется редко                                          !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ AUR с вечным URL !!!
