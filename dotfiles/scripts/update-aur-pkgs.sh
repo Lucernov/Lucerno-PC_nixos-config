@@ -1,104 +1,151 @@
 #!/usr/bin/env bash
-# update-aur-pkgs.sh — обновление version/url/hash пакетов из AUR в pkgs/versions.nix
+# update-aur-pkgs.sh — version/url/hash из AUR или из API вендора в pkgs/versions.nix
 set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo "${HOME:-$PWD}/nixos-config")"
 VERSIONS_FILE="$REPO_ROOT/pkgs/versions.nix"
 [[ -f "$VERSIONS_FILE" ]] || { echo "❌ Не найден $VERSIONS_FILE"; exit 1; }
+for cmd in curl jq nix; do command -v "$cmd" &>/dev/null || { echo "❌ Нет '$cmd'"; exit 1; }; done
 
-for cmd in curl jq; do
-  command -v "$cmd" &>/dev/null || { echo "❌ Нет утилиты '$cmd'"; exit 1; }
-done
-
-# ===== РЕЕСТР ПАКЕТОВ =====
-# nix-имя | aur-имя | шаблон URL (%s = версия) | индекс в sha256sums
+# ===== РЕЕСТР (режим определяется по 2-му полю автоматически) =====
+# AUR: nix-имя | имя-в-AUR | шаблон URL (%s = версия) | индекс в sha*sums
+# API: nix-имя | URL JSON-API | jq-фильтр версии | jq-фильтр URL
 PACKAGES=(
   "numa-player|numaplayer|https://www.studiologic-music.com/api/get-files/NumaPlayer_%s.deb|0"
-  # "tal-vocoder-2|tal-vocoder-2|https://tal-software.com/downloads/plugins/TAL-Vocoder-2_%s_linux.zip|0"
+  "sforzando|plogue-sforzando|https://sforzando.s3.us-east-1.amazonaws.com/LINUX_plogue-sforzando_%s_x86_64.zip|2"
+  "tal-vocoder-2|tal-vocoder-clap-bin|https://tal-software.com/downloads/plugins/TAL-Vocoder-2_64_linux.zip|0"
+  "mtpdk|https://www.powerdrumkit.com/API_linux_AUR.php?product=mtpdk2_free&format_and_os=VST3-64bit-Linux|.latest_version|.source_url"
 )
 
-# sed-разделитель, которого не бывает ни в base64, ни в URL
+# Разделитель sed, которого не бывает ни в base64 (A-Za-z0-9+/=), ни в URL
 SEP=$'\001'
 esc() { printf '%s' "$1" | sed 's/[\\&]/\\&/g'; }
+get_field() { sed -n "/^  $2 *= *{/,/^  };/{ s/.*$3 *= *\"\([^\"]*\)\".*/\1/p }" "$1" | head -1; }
+set_field() { local s; s=$(esc "$4")
+  sed -i "/^  $2 *= *{/,/^  };/ s${SEP}$3 *= *\"[^\"]*\";${SEP}$3 = \"${s}\";${SEP}" "$1"; }
 
-get_field() {  # file block key
-  sed -n "/^  $2 = {/,/^  };/{ s/.*$3 *= *\"\([^\"]*\)\".*/\1/p }" "$1" | head -1
-}
-set_field() {  # file block key value
-  local safe; safe=$(esc "$4")
-  sed -i "/^  $2 = {/,/^  };/ s${SEP}$3 *= *\"[^\"]*\";${SEP}$3 = \"${safe}\";${SEP}" "$1"
+# Хеш из PKGBUILD: sha256/sha512, обычный и _x86_64, многострочный, SKIP отсекается
+extract_hash() {  # pkgbuild idx -> "algo hex"
+  local flat sums algo suffix h want
+  flat=$(printf '%s' "$1" | tr '\n\t' '  ')
+  for algo in sha256 sha512; do
+    [[ "$algo" == sha256 ]] && want=64 || want=128
+    for suffix in _x86_64 ''; do
+      sums=$(printf '%s' "$flat" | grep -oP "${algo}sums${suffix}\s*=\s*\(\K[^)]*" | head -1 || true)
+      [[ -n "$sums" ]] || continue
+      local -a arr; read -r -a arr <<< "$(printf '%s' "$sums" | tr -d "'\"")"
+      h="${arr[$2]:-}"
+      if [[ "${#h}" -eq "$want" && "$h" =~ ^[a-fA-F0-9]+$ ]]; then
+        printf '%s %s' "$algo" "$h"; return 0
+      fi
+    done
+  done
+  return 1
 }
 
-extract_hash() {  # pkgbuild idx
-  local flat sums
-  flat=$(printf '%s' "$1" | tr '\n' ' ')
-  sums=$(printf '%s' "$flat" | grep -oP 'sha256sums_x86_64\s*=\s*\(\K[^)]*' | head -1 || true)
-  [[ -z "$sums" ]] && sums=$(printf '%s' "$flat" | grep -oP 'sha256sums\s*=\s*\(\K[^)]*' | head -1 || true)
-  [[ -z "$sums" ]] && return 1
-  local -a arr; read -r -a arr <<< "$(printf '%s' "$sums" | tr -d "'\"")"
-  local h="${arr[$2]:-}"
-  [[ "$h" =~ ^[a-fA-F0-9]{64}$ ]] || return 1   # отсекает SKIP и мусор
-  printf '%s' "$h"
+hex_to_sri() {  # algo hex
+  nix hash convert --hash-algo "$1" --from base16 --to sri "$2" 2>/dev/null \
+    || printf '%s-%s' "$1" "$(printf '%s' "$2" | xxd -r -p | base64 | tr -d '\n')"
 }
 
-hex_to_sri() {
-  if command -v nix &>/dev/null; then
-    nix hash convert --hash-algo sha256 --from base16 --to sri "$1" 2>/dev/null && return 0
+# SRI-хеш скачиванием. ВАЖНО: nix-prefetch-url печатает base32, а НЕ SRI,
+# поэтому берём nix store prefetch-file --json — он отдаёт готовый sha256-...
+# substitute false — не опрашивать все substituters перед загрузкой (иначе минуты ожидания)
+prefetch_sha256() {  # url -> sha256-...
+  local err h; err=$(mktemp)
+  h=$(nix store prefetch-file --json \
+        --option substitute false --option connect-timeout 10 \
+        "$1" 2>"$err" | jq -r '.hash // empty') || h=""
+  if [[ -z "$h" ]]; then
+    echo "      ↳ причина:" >&2; tail -3 "$err" | sed 's/^/        /' >&2
   fi
-  printf 'sha256-%s' "$(printf '%s' "$1" | xxd -r -p | base64 | tr -d '\n')"
+  rm -f "$err"; printf '%s' "$h"
 }
 
-echo "🚀 Обновление пакетов из AUR..."
+remote_size() { curl -sfI "$1" | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}' || true; }
+
+echo "🚀 Обновление пакетов (AUR / API вендора)..."
 UPDATED=0
-
 for entry in "${PACKAGES[@]}"; do
-  IFS='|' read -r nix_name aur_name url_tpl hash_idx <<< "$entry"
-  echo "🔍 $aur_name (Nix: $nix_name)"
+  IFS='|' read -r nix_name src f3 f4 <<< "$entry"
+  if [[ "$src" == http* ]]; then mode=api; else mode=aur; fi
+  echo "🔍 $nix_name [$mode]"
+  grep -q "^  $nix_name *= *{" "$VERSIONS_FILE" || { echo "   ⚠️  нет блока в versions.nix"; continue; }
 
-  grep -q "^  $nix_name = {" "$VERSIONS_FILE" || { echo "   ⚠️  нет блока в versions.nix"; continue; }
-
-  ver_raw=$(curl -sf "https://aur.archlinux.org/rpc/?v=5&type=info&arg[]=$aur_name" \
-            | jq -r '.results[0].Version // empty') || ver_raw=""
-  [[ -n "$ver_raw" ]] || { echo "   ⚠️  AUR недоступен/пакет не найден"; continue; }
-  version="${ver_raw%%-[0-9]*}"          # отрезаем pkgrel: 2.2.5-1 → 2.2.5
-  url="${url_tpl//%s/$version}"
-
-  # хеш берём из PKGBUILD — БЕЗ скачивания самого файла (~2 КБ вместо 384 МБ)
-  hash=""
-  if pkgbuild=$(curl -sf "https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=$aur_name"); then
-    if hex=$(extract_hash "$pkgbuild" "$hash_idx"); then hash=$(hex_to_sri "$hex"); fi
-  fi
-  if [[ -z "$hash" ]]; then
-    echo "   ⚠️  хеша нет в PKGBUILD → nix-prefetch-url (скачивание!)"
-    hash=$(nix-prefetch-url "$url" 2>&1 | grep -oE 'sha256-[A-Za-z0-9+/=]+' | head -1) || hash=""
-    [[ -n "$hash" ]] || { echo "   ❌ хеш не получен, пропускаем"; continue; }
+  # ---------- 1. version + url ----------
+  if [[ $mode == api ]]; then
+    json=$(curl -sf "$src") || json=""
+    [[ -n "$json" ]] || { echo "   ⚠️  API недоступен"; continue; }
+    version=$(printf '%s' "$json" | jq -r "$f3 // empty")
+    url=$(printf '%s' "$json" | jq -r "$f4 // empty")
+    [[ -n "$version" && -n "$url" ]] || { echo "   ⚠️  API не отдал версию/URL"; continue; }
+    echo "   🌐 API: $version"
+  else
+    info=$(curl -sf "https://aur.archlinux.org/rpc/?v=5&type=info&arg[]=$src") || info=""
+    [[ -n "$info" ]] || { echo "   ⚠️  AUR недоступен"; continue; }
+    raw=$(printf '%s' "$info" | jq -r '.results[0].Version // empty')
+    base=$(printf '%s' "$info" | jq -r '.results[0].PackageBase // empty')
+    [[ -n "$raw" ]] || { echo "   ⚠️  пакет не найден в AUR"; continue; }
+    [[ -n "$base" ]] || base="$src"
+    v="${raw#*:}"; version="${v%-*}"
+    url="${f3//%s/$version}"
   fi
 
   cur_v=$(get_field "$VERSIONS_FILE" "$nix_name" version)
   cur_u=$(get_field "$VERSIONS_FILE" "$nix_name" url)
   cur_h=$(get_field "$VERSIONS_FILE" "$nix_name" hash)
+
+  # Версия внутри URL? Тогда смена версии = смена файла, номеру версии можно доверять.
+  versioned=0; [[ "$url" == *"$version"* ]] && versioned=1
+
+  # ---------- 2. хеш ----------
+  hash=""
+  # Дешёвый путь: хеш из PKGBUILD (только AUR и только версионный URL)
+  if [[ $mode == aur ]] && (( versioned )); then
+    if pb=$(curl -sf "https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=$base"); then
+      if hs=$(extract_hash "$pb" "$f4") && [[ -n "$hs" ]]; then
+        read -r algo hex <<< "$hs"
+        hash=$(hex_to_sri "$algo" "$hex") || hash=""
+        [[ "$hash" =~ ^sha(256|512)-[A-Za-z0-9+/=]+$ ]] || hash=""
+        [[ -n "$hash" ]] && echo "   🔑 $algo из PKGBUILD [$f4] (pkgbase: $base)"
+      fi
+    fi
+  fi
+  # Дорогой путь: сверяем сам файл
+  if [[ -z "$hash" ]]; then
+    if (( versioned )) && [[ "$cur_v" == "$version" && "$cur_u" == "$url" && -n "$cur_h" ]]; then
+      echo "   ✅ актуально ($version)"; continue
+    fi
+    echo "   ⏳ качаем файл ($(remote_size "$url") байт)"
+    hash=$(prefetch_sha256 "$url") || hash=""
+    [[ -n "$hash" ]] || { echo "   ❌ хеш не получен"; continue; }
+    echo "   🔑 $hash"
+  fi
+
+  # ---------- 3. сравнение и запись ----------
+  if [[ "$cur_v" == "$version" && "$cur_u" == "$url" && -n "$cur_h" && "${cur_h%%-*}" != "${hash%%-*}" ]]; then
+    echo "   ✅ актуально ($version), хеш оставлен ${cur_h%%-*}"; continue
+  fi
   if [[ "$cur_v" == "$version" && "$cur_u" == "$url" && "$cur_h" == "$hash" ]]; then
     echo "   ✅ актуально ($version)"; continue
   fi
-  [[ "$cur_v" != "$version" ]] && echo "   📦 $cur_v → $version"
-  [[ "$cur_h" != "$hash" ]] && echo "   🔑 hash: ${cur_h:0:20}… → ${hash:0:20}…"
+  [[ "$cur_v" != "$version" ]] && echo "   📦 версия: $cur_v → $version"
+  [[ "$cur_u" != "$url" ]] && echo "   🔗 URL изменён"
+  [[ "$cur_h" != "$hash" ]] && echo "   🔑 хеш: ${cur_h:0:24}… → ${hash:0:24}…"
 
   backup=$(mktemp); cp "$VERSIONS_FILE" "$backup"
   set_field "$VERSIONS_FILE" "$nix_name" version "$version"
   set_field "$VERSIONS_FILE" "$nix_name" url     "$url"
   set_field "$VERSIONS_FILE" "$nix_name" hash    "$hash"
-
-  # Верификация: если хоть одно поле не записалось — откат
   if [[ "$(get_field "$VERSIONS_FILE" "$nix_name" version)" != "$version" \
      || "$(get_field "$VERSIONS_FILE" "$nix_name" url)"     != "$url" \
      || "$(get_field "$VERSIONS_FILE" "$nix_name" hash)"    != "$hash" ]]; then
-    cp "$backup" "$VERSIONS_FILE"; rm -f "$backup"
-    echo "   ❌ запись не подтвердилась — файл откачен"; continue
+    cp "$backup" "$VERSIONS_FILE"; rm -f "$backup"; echo "   ❌ запись не подтвердилась — откат"; continue
   fi
-  rm -f "$backup"
-  echo "   📝 записано и проверено"
-  UPDATED=$((UPDATED + 1))
+  rm -f "$backup"; echo "   📝 записано и проверено"; UPDATED=$((UPDATED + 1))
 done
 
 echo "🎉 Обновлено: $UPDATED"
-[[ $UPDATED -gt 0 ]] && echo "👉 git diff pkgs/versions.nix → nix build .#<пакет> → local-up → sync"
+if [[ $UPDATED -gt 0 ]]; then
+  echo "👉 git diff pkgs/versions.nix → nix build .#<пакет> (онлайн) → local-up → sync"
+fi

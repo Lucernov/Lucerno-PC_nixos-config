@@ -38,28 +38,28 @@
     factoryHash = "sha256-/0puIbYON4R1PX/TAu/B7BTws5pprNJWlL9RgeYVKso=";
   };
 
-  mtpdk        = {                                                      # обновляется иногда
-    version    = "2.1.5.1";                                             # https://www.powerdrumkit.com/linux.php
-    url        = "https://resources.manda-audio.com/DOWNLOADS/products/mtpdk2_free/2.1.5/MTPDK-2.1.5.1-VST3-64bit-Linux-FULL.zip";
-    hash       = "sha256-lb8RuIdLgDC2y9KSF6hlWXWKlt4jI8tndWk/WVanpGo=";
+  mtpdk        = {                                                      # обновляется иногда                                         !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ API вендора !!!
+    version = "2.1.5.3";                                             # https://www.powerdrumkit.com/linux.php
+    url = "https://cdn1.resources.manda-audio.com/DOWNLOADS/products/mtpdk2_free/2.1.5/MTPDK-2.1.5.3-VST3-64bit-Linux-FULL.zip";
+    hash = "sha256-0D8C2Yl/bchyE5Vx0XWZ9ZxP5U1H+tIXj5837xCyZFY=";
   };
 
-  numa-player = {                                                       # обновляется иногда
+  numa-player = {                                                       # обновляется иногда                                         !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ AUR !!!
     version = "2.2.5";                                                  # https://www.studiologic-music.com/products/numaplayer/
     url = "https://www.studiologic-music.com/api/get-files/NumaPlayer_2.2.5.deb";
     hash = "sha256-KpAFE7lFkhO0gZ6UKW1jqqnAC/mlJsk9uruEoqj9Yww=";
   };
 
-  sforzando = {                                                         # обновляется иногда
+  sforzando = {                                                         # обновляется иногда                                         !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ AUR с версионным URL !!!
     version = "1.982";                                                  # https://www.plogue.com/downloads.html
     url     = "https://sforzando.s3.us-east-1.amazonaws.com/LINUX_plogue-sforzando_1.982_x86_64.zip";
     hash    = "sha256-7ms1T9N1/50M4wgZaD9E07cSof5P9Tx35E3wNtqCqQA=";
   };
 
-  tal-vocoder-2 = {                                                     # обновляется редко
-    version     = "2";                                                  # https://tal-software.com/products/tal-vocoder
-    url         = "https://tal-software.com/downloads/plugins/TAL-Vocoder-2_64_linux.zip";
-    hash        = "sha256-vOSpQqN8DEK4f5vISeQnZBpxhW3AaW1+/0ImajeoPsY=";
+  tal-vocoder-2 = {                                                     # обновляется редко                                          !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ AUR с вечным URL !!!
+    version = "3.0.3";                                                  # https://tal-software.com/products/tal-vocoder
+    url = "https://tal-software.com/downloads/plugins/TAL-Vocoder-2_64_linux.zip";
+    hash = "sha256-vOSpQqN8DEK4f5vISeQnZBpxhW3AaW1+/0ImajeoPsY=";
   };
 #------------------------------------------------------------------------------------------------------
 #------------------------------------------------------------------------------------------------------
