@@ -250,7 +250,7 @@
     aichat                                                        # CLI-клиент для AI-чатов (OpenAI, Ollama, Claude и др.)
 
     # ВИРТУАЛКА
-    virtio-win                                                    # Драйверы VirtIO для Windows (не ISO, а папка с драйверами, подключается через CD-ROM как папка)
+  # virtio-win                                                    # Драйверы VirtIO для Windows (не ISO, а папка с драйверами, подключается через CD-ROM как папка)
   # podman                                                        # Движок контейнеров без демона (альтернатива Docker), нужен для distrobox
   # distrobox                                                     # Утилита для запуска контейнеров с разными дистрибутивами Linux (используется distroshelf/boxbuddy)
   # distroshelf                                                   # Графический менеджер контейнеров Distrobox (GTK4, аналог Boxbuddy, использует Podman/Docker для запуска разных дистрибутивов Linux внутри основной системы)
