@@ -134,6 +134,8 @@
     fbset                                                         # Настройка разрешения framebuffer для TTY (используется в nx_tty.nix)
     ragenix                                                       # CLI agenix (Rust-реализация, совместима с ryantm/agenix)
     age                                                           # Утилита шифрования (генерация age-ключей)
+    jq                                                            # Парсинг JSON (нужен для update-aur-pkgs.sh и других)
+    curl                                                          # HTTP-клиент (нужен для AUR API и prefetch)
   # lact - !!! УСТАНОВЛЕНО !!!                                    # Утилита для андервольта видеокарт (Установлено черз сервиис, подробности тут nx_lact.nix) Для NVIDIA требуется библиотека NVML
 
     # КОНСОЛЬНЫЕ УТИЛИТЫ
