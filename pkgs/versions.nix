@@ -1,30 +1,30 @@
 # pkgs/versions.nix шаблон sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 {
-  amp-locker = {                                                        # обновляется иногда
+  amp-locker = {                                                        # обновляется иногда                                         !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ HTML !!!
     version = "1.6.2";                                                 # https://audioassault.mx/downloadAudioAssault
     url = "https://audioassaultdownloads.s3.amazonaws.com/AmpLocker/AmpLocker109/AmpLockerLinux.zip";
     hash = "sha256-DgzZZ4X/3eWdPAHVEUvcm4H3J+zurZF0xgdPi3Lh18w=";
   };
 
-  drum-locker = {                                                       # обновляется иногда
+  drum-locker = {                                                       # обновляется иногда                                         !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ HTML !!!
     version   = "1.0.3";                                                # https://audioassault.mx/downloadAudioAssault
     url       = "https://audioassaultdownloads.s3.amazonaws.com/AmpLocker/AmpLocker109/DrumLockerLinux.zip";
     hash      = "sha256-YPf3ZCVPP4qgVPdj0t5odSQLK1KhnwzrPuJIHF90tL0=";
   };
 
-  lostSamplers = {                                                      # SuperflyDSP Lost Samplers – эмуляция шумов сэмплеров
+  lostSamplers = {                                                      # SuperflyDSP Lost Samplers – эмуляция шумов сэмплеров        !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ HTML !!!
     version    = "1.1.5";
     url        = "https://superflydsp.com/wp-content/uploads/2023/04/LostSamplers_1.1.5_Linux.zip";
     hash       = "sha256-dvHrEaDT9pLZMPPFv98/J2eAHSRWJS4F4d7a+gnVzoo=";
   };
 
-  lostTapes = {                                                         # SuperflyDSP Lost Tapes – эмуляция магнитофона
+  lostTapes = {                                                         # SuperflyDSP Lost Tapes – эмуляция магнитофона        !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ HTML !!!
     version = "1.0";
     url     = "https://superflydsp.com/wp-content/uploads/2022/05/LostTapes_Linux.zip";
     hash    = "sha256-c/LJcmJzS0cxB9uZTskfnkh/AM69qHmQh2wHum7yqbU=";
   };
 
-  lostVinyls = {                                                        # SuperflyDSP Lost Vinyls – эмуляция винилового проигрывателя
+  lostVinyls = {                                                        # SuperflyDSP Lost Vinyls – эмуляция винилового проигрывателя        !!! ОБНОВВЛЯЕТСЯ ЧЕРЗ HTML !!!
     version  = "1.3.0";
     url      = "https://superflydsp.com/wp-content/uploads/2023/04/Lost-vinyls_v1.3.0_Linux.zip";
     hash     = "sha256-QT3WIh2wBiD6xnKINWvsV/jn7rA1GN/jj/B1OqFBwzs=";
