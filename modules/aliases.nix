@@ -74,6 +74,9 @@
       # satordist2 намеренно НЕ включён: апстрим не ставит git-теги, nix-update видит только старый v0.6.5 и понижает версию
       # Процедура проверки и ручного обновления — в шапке pkgs/pkg_satordist2.nix
 
+      # Прооверка структуры и зависимостей дериваций
+      pkgcheck = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/audit-pkgs.sh";
+
       # ========== Приложения ==========
       parabolic = "org.nickvision.tubeconverter";                # запустить Parabolic (загрузчик видео/аудио с YouTube)
       noitaclean = "ls -t ~/.local/share/noita_save_manager/noita_backup_*.zip | tail -n +11 | xargs -r rm -v";  # оставить 10 свежих бэкапов Noita, остальные удалить
