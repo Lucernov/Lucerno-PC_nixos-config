@@ -42,31 +42,35 @@
       # ========== Автообновление плагинов ==========
       pkgupdate = "cd ${myLib.home}/${myLib.configDirName} && \
         export GITHUB_TOKEN=$(grep -oE '(ghp_[A-Za-z0-9]+|github_pat_[A-Za-z0-9_]+)' /run/agenix/github-token | head -1) && \
+        echo '🔄 [1/2] Обновление пакетов из AUR (версии, URL, хеши)...' && \
+        bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/update-aur-pkgs.sh && \
+        echo '' && \
+        echo '🔄 [2/2] Обновление остальных пакетов через nix-update...' && \
         for pkg in je8086 ostirus drumlabooh drumlabooh-multi pitchnet; do \
-          echo \"━━━ $pkg ━━━\"; \
-          nix-update \"$pkg\" --flake || echo \"  ⚠️ $pkg: пропущен\"; \
+          echo \"🔄 $pkg\"; \
+          nix-update \"$pkg\" --flake || echo \"  ⚠️  $pkg: пропущен\"; \
         done && \
-        echo '━━━ tape-echo-2 ━━━' && \
-        (nix-update tape-echo-2 --flake --version-regex 'tape-echo-2-v(.*)' || echo '  ⚠️ tape-echo-2: пропущен') && \
-        echo '━━━ music-pattern-generator ━━━' && \
-        (nix-update music-pattern-generator --flake --version-regex 'v(.*)' || echo '  ⚠️ music-pattern-generator: пропущен') && \
-        echo '━━━ shortcircuit-xt ━━━' && \
+        echo '🔄 tape-echo-2' && \
+        (nix-update tape-echo-2 --flake --version-regex 'tape-echo-2-v(.*)' || echo '  ⚠️  tape-echo-2: пропущен') && \
+        echo '🔄 music-pattern-generator' && \
+        (nix-update music-pattern-generator --flake --version-regex 'v(.*)' || echo '  ⚠️  music-pattern-generator: пропущен') && \
+        echo '🔄 shortcircuit-xt' && \
         (SC_URL=$(curl -s -H \"Authorization: Bearer $GITHUB_TOKEN\" https://api.github.com/repos/surge-synthesizer/shortcircuit-xt/releases/tags/Nightly | grep -oE 'https://[^\"]+shortcircuit-xt-linux-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-f0-9]{7}\\.zip' | head -1) && \
-         SC_VER=$(echo \"$SC_URL\" | sed -E 's/.*shortcircuit-xt-linux-(.*)\\.zip/\\1/') && \
-         nix-update shortcircuit-xt --flake --url \"$SC_URL\" --version \"$SC_VER\" || echo '  ⚠️ shortcircuit-xt: пропущен') && \
-        echo '━━━ tdr-nova ━━━' && \
+          SC_VER=$(echo \"$SC_URL\" | sed -E 's/.*shortcircuit-xt-linux-(.*)\\.zip/\\1/') && \
+          nix-update shortcircuit-xt --flake --url \"$SC_URL\" --version \"$SC_VER\" || echo '  ⚠️  shortcircuit-xt: пропущен') && \
+        echo '🔄 tdr-nova' && \
         (TDR_VER=$(curl -s https://www.tokyodawn.net/tdr-nova/ | grep -oE 'Nova/[0-9]+\\.[0-9]+\\.[0-9]+/' | head -1 | cut -d'/' -f2) && \
-         TDR_URL=\"https://www.tokyodawn.net/labs/Nova/$TDR_VER/TDR%20Nova.tar.gz\" && \
-         nix-update tdr-nova --flake --url \"$TDR_URL\" --version \"$TDR_VER\" || echo '  ⚠️ tdr-nova: пропущен') && \
+          TDR_URL=\"https://www.tokyodawn.net/labs/Nova/$TDR_VER/TDR%20Nova.tar.gz\" && \
+          nix-update tdr-nova --flake --url \"$TDR_URL\" --version \"$TDR_VER\" || echo '  ⚠️  tdr-nova: пропущен') && \
         echo '' && \
         git diff --stat pkgs/ && \
         echo '' && \
-        echo '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━' && \
+        echo '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━' && \
         echo 'Следующие шаги:' && \
         echo '  • Посмотреть детали:  git diff pkgs/' && \
         echo '  • Собрать и применить: local-up' && \
         echo '  • Закоммитить:         sync' && \
-        echo '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'";
+        echo '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'";
       # satordist2 намеренно НЕ включён: апстрим не ставит git-теги, nix-update видит только старый v0.6.5 и понижает версию
       # Процедура проверки и ручного обновления — в шапке pkgs/pkg_satordist2.nix
 
