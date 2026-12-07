@@ -45,8 +45,8 @@
   };
 
   numa-player = {                                                       # обновляется иногда
-    version = "2.2.2";                                                  # https://www.studiologic-music.com/products/numaplayer/
-    url     = "https://www.studiologic-music.com/api/get-files/NumaPlayer_2.2.2.deb";
+    version = "2.2.5";                                                  # https://www.studiologic-music.com/products/numaplayer/
+    url = "https://www.studiologic-music.com/api/get-files/NumaPlayer_2.2.5.deb";
     hash    = "sha256-+3PvtSDyjhStYux+1Qd1azRpnAwRbRibAxK7kWLVM8o=";
   };
 
