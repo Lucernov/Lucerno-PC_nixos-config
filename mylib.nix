@@ -10,6 +10,8 @@ in
   hostName = "Lucerno-PC";
   configDirName = "nixos-config";
 
+  homeStateVersion = "26.11";                                                       # для home.stateVersion (Home Manager)
+
   # Разрешение framebuffer для TTY (см. nx_tty.nix)
   # Менять при смене основного монитора — иначе консоль съедет (чёрная полоса справа или не на весь экран)
   # Значение должно совпадать с родным разрешением основного монитора

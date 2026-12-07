@@ -10,7 +10,7 @@
 
   # ========== Настройки для конкретного пользователя ==========
   home-manager.users.${myLib.userName} = { ... }: {
-    home.stateVersion = "26.11";
+    home.stateVersion = myLib.homeStateVersion;
 
     imports = [
       inputs.plasma-manager.homeModules.plasma-manager
