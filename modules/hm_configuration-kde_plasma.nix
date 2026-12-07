@@ -152,27 +152,36 @@ in
   gtk.enable = lib.mkForce false;
 
   # Вручную создаем файл конфигурации для GTK2
-  home.file.".gtkrc-2.0".text = ''
-    gtk-theme-name="Catppuccin-Mocha-Standard-Blue-Dark"
-    gtk-icon-theme-name="Gradient-Dark-Icons"
-    gtk-font-name="SF Pro 12"
-    gtk-application-prefer-dark-theme=1
-  '';
+  home.file.".gtkrc-2.0" = {
+    force = true;
+    text = ''
+      gtk-theme-name="Catppuccin-Mocha-Standard-Blue-Dark"
+      gtk-icon-theme-name="Gradient-Dark-Icons"
+      gtk-font-name="SF Pro 12"
+      gtk-application-prefer-dark-theme=1
+    '';
+  };
   # Вручную создаем файлы settings.ini для GTK3 и GTK4
-  home.file.".config/gtk-3.0/settings.ini".text = ''
-    [Settings]
-    gtk-theme-name=Catppuccin-Mocha-Standard-Blue-Dark
-    gtk-font-name=SF Pro 12
-    gtk-icon-theme-name=Gradient-Dark-Icons
-    gtk-application-prefer-dark-theme=1
-  '';
-  home.file.".config/gtk-4.0/settings.ini".text = ''
-    [Settings]
-    gtk-theme-name=Catppuccin-Mocha-Standard-Blue-Dark
-    gtk-font-name=SF Pro 12
-    gtk-icon-theme-name=Gradient-Dark-Icons
-    gtk-application-prefer-dark-theme=1
-  '';
+  home.file.".config/gtk-3.0/settings.ini" = {
+    force = true;
+    text = ''
+      [Settings]
+      gtk-theme-name=Catppuccin-Mocha-Standard-Blue-Dark
+      gtk-font-name=SF Pro 12
+      gtk-icon-theme-name=Gradient-Dark-Icons
+      gtk-application-prefer-dark-theme=1
+    '';
+  };
+  home.file.".config/gtk-4.0/settings.ini" = {
+    force = true;
+    text = ''
+      [Settings]
+      gtk-theme-name=Catppuccin-Mocha-Standard-Blue-Dark
+      gtk-font-name=SF Pro 12
+      gtk-icon-theme-name=Gradient-Dark-Icons
+      gtk-application-prefer-dark-theme=1
+    '';
+  };
 
   # Создаем симлинк на папку темы, чтобы GTK-приложения могли её найти
   home.file.".local/share/themes/Catppuccin-Mocha-Standard-Blue-Dark".source =
