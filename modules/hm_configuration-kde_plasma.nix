@@ -142,8 +142,6 @@ let
   '';
 in
 {
-  home.stateVersion = "26.05";
-
   # ========== Отключаем Stylix для Qt в Home Manager ==========
   stylix.targets.qt.enable = lib.mkForce false;
 

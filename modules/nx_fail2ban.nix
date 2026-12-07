@@ -4,8 +4,8 @@
 # Инфраструктура готова: добавление джейла = раскомментировать блок.
 #
 # Зависимости из nx_network.nix:
-#   config.networking.lan.subnet              → ignoreIP (домашняя сеть)
-#   config.networking.libvirtSubnet.subnet    → ignoreIP (виртуалки libvirt)
+#   config.my.lan.subnet              → ignoreIP (домашняя сеть)
+#   config.my.libvirtSubnet.subnet    → ignoreIP (виртуалки libvirt)
 #
 # Зависимости из nx_nftables.nix:
 #   набор inet f2b-table addr-set-banned — сюда падают баны через action nftables-set.
@@ -20,8 +20,8 @@
     ignoreIP = [
       "127.0.0.1/8"
       "::1"
-      config.networking.lan.subnet                                      # из nx_network.nix
-      config.networking.libvirtSubnet.subnet                            # из nx_network.nix
+      config.my.lan.subnet                                      # из nx_network.nix
+      config.my.libvirtSubnet.subnet                            # из nx_network.nix
     ];
 
     # ========== Джейлы (jails) ==========

@@ -4,14 +4,14 @@
   # ========== Глобальные настройки Home Manager ==========
   home-manager.useGlobalPkgs = true;
   home-manager.useUserPackages = true;
-  home-manager.backupCommand = "rm -f";
+  home-manager.backupFileExtension = "hm-bak";
 
   # Передаем inputs и myLib внутрь Home Manager
   home-manager.extraSpecialArgs = { inherit inputs myLib; };
 
   # ========== Настройки для конкретного пользователя ==========
   home-manager.users.${myLib.userName} = { ... }: {
-    home.stateVersion = "26.05";
+    home.stateVersion = "26.11";
 
     imports = [
       inputs.plasma-manager.homeModules.plasma-manager

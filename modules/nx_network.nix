@@ -7,14 +7,14 @@
 # Что объявляется здесь:
 #   1. networking.hostName       — имя ПК, берётся из mylib.hostName (mylib.nix)
 #   2. networking.networkmanager.enable — включение NetworkManager
-#   3. Опции config.networking.lan.* (подсеть, шлюз, MAC и т.д.) Потребители: nx_samba.nix, nx_fail2ban.nix, этот же файл (Wi-Fi)
-#   4. Опция config.networking.libvirtSubnet.subnet (подсеть virbr0) Потребители: nx_fail2ban.nix, nx_qemu.nix
+#   3. Опции config.my.lan.* (подсеть, шлюз, MAC и т.д.) Потребители: nx_samba.nix, nx_fail2ban.nix, этот же файл (Wi-Fi)
+#   4. Опция config.my.libvirtSubnet.subnet (подсеть virbr0) Потребители: nx_fail2ban.nix, nx_qemu.nix
 #   5. Декларативный Wi-Fi-профиль через NetworkManager.ensureProfiles
 #
 # ⚠️  ПРИ СМЕНЕ ИМЕНИ ПК — ПРАВИТЬ mylib.nix → hostName
 #     Здесь только ссылка на mylib.hostName, литерала нет
 #
-# ⚠️  ПРИ СМЕНЕ РОУТЕРА / ПОДСЕТИ — ПРАВИТЬ ТОЛЬКО networking.lan.base
+# ⚠️  ПРИ СМЕНЕ РОУТЕРА / ПОДСЕТИ — ПРАВИТЬ ТОЛЬКО my.lan.base
 #     Все производные значения (subnet, gateway, hostIp, sambaAllow) вычисляются из base автоматически
 #
 # ⚠️  ПРИ СМЕНЕ SSID ИЛИ ПАРОЛЯ WI-FI:
@@ -40,15 +40,16 @@ let
   # ─────────────────────────────────────────────────────────────
   baseDefault = "192.168.0";
 
-  # Псевдоним для config.networking.lan — используется в дефолтах опций
-  # Благодаря ленивой вычисляемости, если пользователь переопределит networking.lan.base, все производные пересчитаются автоматически
-  cfg = config.networking.lan;
+  # Псевдоним для config.my.lan — используется в дефолтах опций
+  # Благодаря ленивой вычисляемости, если пользователь переопределит my.lan.base, все производные пересчитаются автоматически
+  cfg = config.my.lan;
 in
 {
-  # ========== Опции: networking ==========
-  # lan.* и libvirtSubnet.* объявлены под общим деревом networking — модульная система сольёт их с системными опциями networking точно так же,
-  # как если писать двумя раздельными блоками options.networking.lan / .libvirtSubnet
-  options.networking = with lib; {
+  # ========== Опции: my (собственный namespace) ==========
+  # lan.* и libvirtSubnet.* объявлены под деревом my
+  # networking.* — пространство имён принадлежит NixOS и при появлении upstream-опции с тем же именем получился бы конфликт
+  # Один блок options.my = { lan, libvirtSubnet } эквивалентен двум раздельным options.my.lan / options.my.libvirtSubnet — модульная система сливает одинаково
+  options.my = with lib; {
     # ─────────────────────────────────────────────────────────────
     # Локальная сеть /24
     # ─────────────────────────────────────────────────────────────

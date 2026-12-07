@@ -3,7 +3,7 @@
 # Виртуализация QEMU/KVM + libvirt
 # NAT-сеть "default" (virbr0) конфигурируется декларативно через XML
 #
-# Подсеть берётся из config.networking.libvirtSubnet.subnet (nx_network.nix), чтобы fail2ban и libvirt смотрели на ОДНУ И ТУ ЖЕ подсеть
+# Подсеть берётся из config.my.libvirtSubnet.subnet (nx_network.nix), чтобы fail2ban и libvirt смотрели на ОДНУ И ТУ ЖЕ подсеть
 #
 # ⚠️  Поддерживается только /24 (стандарт libvirt). При смене на /16 нужно вручную поправить netmask и range ниже
 { config, lib, pkgs, ... }:
@@ -11,7 +11,7 @@
 let
   # ─── Парсим CIDR из nx_network.nix ────────────────────────────────────────
   # "192.168.122.0/24" → prefix = "192.168.122"
-  subnetCidr = config.networking.libvirtSubnet.subnet;
+  subnetCidr = config.my.libvirtSubnet.subnet;
   baseIp     = lib.head (lib.splitString "/" subnetCidr);          # "192.168.122.0"
   octets     = lib.splitString "." baseIp;                         # ["192" "168" "122" "0"]
   prefix     = lib.concatStringsSep "." (lib.take 3 octets);       # "192.168.122"
@@ -82,7 +82,7 @@ in
 
   assertions = [
     {
-      assertion = lib.hasSuffix "/24" config.networking.libvirtSubnet.subnet;
+      assertion = lib.hasSuffix "/24" config.my.libvirtSubnet.subnet;
       message = "nx_qemu.nix поддерживает только /24 для libvirt-сети. Правьте netmask/range вручную.";
     }
   ];

@@ -1,7 +1,7 @@
 # modules/nx_samba.nix
 #
 # Samba-сервер с автобнаружением в локальной сети (macOS / Windows).
-# Префикс локальной подсети берётся из config.networking.lan.sambaAllow
+# Префикс локальной подсети берётся из config.my.lan.sambaAllow
 # (nx_network.nix), чтобы не дублировать "192.168.0." в двух местах.
 { lib, config, myLib, ... }:
 
@@ -27,7 +27,7 @@
           "security"        = "user";                          # Аутентификация через системных пользователей
           # ⚠️ Samba 139/445 НИКОГДА не выставлять в интернет.
           # Домашняя сеть — единственное допустимое место.
-          "hosts allow"     = "127.0.0.1 localhost ${config.networking.lan.sambaAllow}"; # Разрешить только локальную сеть
+          "hosts allow"     = "127.0.0.1 localhost ${config.my.lan.sambaAllow}"; # Разрешить только локальную сеть
           "guest account"   = "nobody";                        # Системный аккаунт для гостей
           "map to guest"    = "bad user";                      # Неопознанные пользователи → гости
         };

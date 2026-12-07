@@ -92,7 +92,6 @@ in
   # Логика установки живёт в pkg_Triple-Cheese.nix (passthru.installScript)
   # Модуль только дёргает скрипт с параметрами: src, home, user
   system.activationScripts.triplecheese = {
-    supportsDryActivation = true;
     text = ''
       ${pkgs.lucerno-packages.triplecheese.installScript} \
         ${pkgs.lucerno-packages.triplecheese} \

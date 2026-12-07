@@ -1,7 +1,7 @@
 # modules/nx_nftables.nix
 #
 # Файервол nftables + инфраструктура для fail2ban
-# С настройками из nx_network.nix НЕ связан (не читает networking.lan.*), но разделяет с nx_fail2ban.nix таблицу inet f2b-table
+# С настройками из nx_network.nix НЕ связан (не читает my.lan.*), но разделяет с nx_fail2ban.nix таблицу inet f2b-table
 _:
 
 {

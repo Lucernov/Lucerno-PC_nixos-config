@@ -78,18 +78,17 @@
       __GL_VRR_ALLOWED = "1";                                                                               # Разрешить Variable Refresh Rate (VRR / G-Sync / FreeSync). Включает адаптивную синхронизацию для совместимых мониторов
       __GL_SHADER_DISK_CACHE_SIZE = "10737418240";                                                          # Размер дискового кэша шейдеров NVIDIA — 10 ГиБ (10737418240 байт). По умолчанию драйвер ограничивает его 1 ГиБ
       __GL_SHADER_DISK_CACHE_SKIP_CLEANUP = "1";                                                            # Запретить драйверу автоматически очищать кэш шейдеров при старте, даже если он превысил лимит. Убирает повторную компиляцию шейдеров после каждого обновления драйвера/игры (лечит stutter в первых минутах игры)
-      GBM_BACKEND = "nvidia-drm";                                                                           # Указать бэкенд Graphics Buffer Manager (GBM) от NVIDIA. Необходимо для корректной работы Wayland с проприетарным драйвером
       ELECTRON_FORCE_WAYLAND = "1";                                                                         # Принудительно запустить Electron-приложения в нативном режиме Wayland вместо XWayland
       ELECTRON_OZONE_PLATFORM_HINT = "auto";                                                                # Для приложений на Electron (VS Code, Discord, Telegram и др.) Заставляет их использовать Wayland вместо XWayland
       QT_QPA_PLATFORM = "wayland";                                                                          # Задать бэкенд Qt для работы через Wayland (вместо X11)
       GDK_BACKEND = "wayland";                                                                              # Указать GTK-приложениям использовать Wayland
       SDL_VIDEODRIVER = "wayland,x11";                                                                      # Разрешить SDL использовать Wayland с fallback на X11 (иначе в Steam игра Steep падает с "Unable to initialize Vulkan")
       NIXOS_OZONE_WL = "1";                                                                                 # Включить поддержку Ozone Wayland для Chromium/Electron (флаг NIXOS_OZONE_WL)
-      WLR_NO_HARDWARE_CURSORS = "1";                                                                        # Отключить аппаратные курсоры в wlroots (помогает избежать проблем с мерцанием курсора на NVIDIA)
-      EGL_PLATFORM = "wayland";                                                                             # Указать EGL использовать Wayland (необходимо для некоторых приложений)
       PROTON_USE_NTSYNC = "1";                                                                              # Включить улучшенную синхронизацию NTSync (вместо устаревших esync/fsync) для лучшей производительности в Proton
       TESSDATA_PREFIX = "/run/current-system/sw/share/tessdata";                                            # Путь к языковым данным Tesseract для OCR в Spectacle
       XMODIFIERS = "@im=none";                                                                              # Говорит Xlib не пытаться открыть XIM (убирает "XOpenIM() failed" в логе Steam)
+    # EGL_PLATFORM = "wayland";                                                                             # Указать EGL использовать Wayland (необходимо для некоторых приложений)
+    # GBM_BACKEND = "nvidia-drm";                                                                           # Указать бэкенд Graphics Buffer Manager (GBM) от NVIDIA. Необходимо для корректной работы Wayland с проприетарным драйвером
     };
   };
 
