@@ -38,7 +38,7 @@
   };
 
   # ========== Выходные данные (outputs) ==========
-  outputs = inputs@{ nixpkgs, nixpkgs-unstable, home-manager, plasma-manager, ... }:                       # Функция, которая принимает все входы и возвращает результаты сборки
+  outputs = inputs@{ self, nixpkgs, nixpkgs-unstable, home-manager, plasma-manager, ... }:                 # Функция, которая принимает все входы и возвращает результаты сборки
     let
       pkgsUnstable = import nixpkgs-unstable {                                                             # Создать экземпляр нестабильного nixpkgs (для свежих пакетов)
         localSystem = "x86_64-linux";                                                                      # Новый синтаксис с атрибутом localSystem вместо устаревшего `system`
@@ -47,16 +47,16 @@
         };
       };
 
-      # Единственный источник истины для оверлеев. Используется ДВАЖДЫ — для packages (pkgsWithOverlay) и для NixOS-системы (через specialArgs → modules/packages.nix)
+      # Единственный источник истины для оверлеев
       allOverlays = [                                                                                      # Все оверлеи
         (import ./pkgs/default.nix)                                                                        # Оверлей с моими пакетами (lucerno-packages), ничего не переопределяет
       ];
 
-      pkgsWithOverlay = import nixpkgs {                                                                   # Создать экземпляр nixpkgs со всеми оверлеями
-        localSystem = "x86_64-linux";                                                                      # Здесь также используется localSystem
-        config = { allowUnfree = true; };                                                                  # Разрешаить установку пакетов с несвободными лицензиями
-        overlays = allOverlays;                                                                            # Единый список оверлеев (см. выше)
-      };
+#       pkgsWithOverlay = import nixpkgs {                                                                   # Создать экземпляр nixpkgs со всеми оверлеями
+#         localSystem = "x86_64-linux";                                                                      # Здесь также используется localSystem
+#         config = { allowUnfree = true; };                                                                  # Разрешаить установку пакетов с несвободными лицензиями
+#         overlays = allOverlays;                                                                            # Единый список оверлеев (см. выше)
+#       };
 
       myLib = import ./mylib.nix;                                                                          # Импорт моего файла библиотеки с общими переменными
     in
@@ -80,7 +80,7 @@
 
       # ========== Пакеты для nix-update и nix build ==========
       packages.x86_64-linux = import ./pkgs/export.nix {
-        pkgs = pkgsWithOverlay;
+        pkgs = self.nixosConfigurations.Lucerno-PC.pkgs;
       };
     };
 }
