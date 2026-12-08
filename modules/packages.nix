@@ -313,11 +313,11 @@
     lucerno-packages.mulhacen-clap                                # Mulhacen — пятиполосный сустейнер от Node97 Audio с NAM + IR (CLAP) Альтернатива плагину Parallax
     lucerno-packages.satordist2                                   # SATORDIST2 — 4-полосный сатуратор (CLAP + VST3)
     noise-repellent                                               # Шумодав для пост обработки голоса (spectral subtraction, вносит задержку ~23 мс)
-    zlequalizer                                                   # ZL Equalizer – 16-полосный динамический эквалайзер с поддержкой Mid/Side и режима Dynamic (НЕ СОВМЕСТИМЫ С glibc NIXOS 26.05)
-    zlspectrumequalizer                                           # ZL Spectrum Analyzer – анализатор спектра в реальном времени с настраиваемым разрешением и режимом сравнения (НЕ СОВМЕСТИМЫ С glibc NIXOS 26.05)
-    zlcompressor                                                  # ZL Compressor – компрессор с несколькими режимами (VCA/FET/OPT), sidechain и Mid/Side обработкой (НЕ СОВМЕСТИМЫ С glibc NIXOS 26.05)
-    zlsplitter                                                    # ZL Splitter – частотный сплиттер для многополосной обработки (2–4 полосы с настраиваемыми кроссоверами) (НЕ СОВМЕСТИМЫ С glibc NIXOS 26.05)
-    nih-plug                                                      # Набор CLAP/VST3-плагинов NIH-plug, включает Spectral Compressor (спектральный компрессор аналог Soothe 2) (НЕ СОВМЕСТИМЫ С glibc NIXOS 26.05)
+    zlequalizer                                                   # ZL Equalizer – 16-полосный динамический эквалайзер с поддержкой Mid/Side и режима Dynamic
+    zlspectrumequalizer                                           # ZL Spectrum Analyzer – анализатор спектра в реальном времени с настраиваемым разрешением и режимом сравнения
+    zlcompressor                                                  # ZL Compressor – компрессор с несколькими режимами (VCA/FET/OPT), sidechain и Mid/Side обработкой
+    zlsplitter                                                    # ZL Splitter – частотный сплиттер для многополосной обработки (2–4 полосы с настраиваемыми кроссоверами)
+    nih-plug                                                      # Набор CLAP/VST3-плагинов NIH-plug, включает Spectral Compressor (спектральный компрессор аналог Soothe 2)
 
     sonic-visualiser                                              # Анализ и визуализация аудиофайлов (спектрограммы, аннотации)
 
