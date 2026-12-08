@@ -304,9 +304,9 @@
     dragonfly-reverb                                              # Реверберация Dragonfly (VST/LV2)
     lucerno-packages.tape-echo-2                                  # Эмуляция Roland Space Echo (VST3 + CLAP + LV2)
     fire                                                          # Fire – многополосный плагин дисторшна с открытым исходным кодом от Wings Music (VST3)
-    lucerno-packages.lostSamplers                                 # SuperflyDSP Lost Samplers – эмуляция шумов сэмплеров (VST3)
-    lucerno-packages.lostTapes                                    # SuperflyDSP Lost Tapes – эмуляция магнитофона (VST3)
-    lucerno-packages.lostVinyls                                   # SuperflyDSP Lost Vinyls – эмуляция винилового проигрывателя (VST3)
+    lucerno-packages."lost-samplers"                              # SuperflyDSP Lost Samplers – эмуляция шумов сэмплеров (VST3)
+    lucerno-packages."lost-tapes"                                 # SuperflyDSP Lost Tapes – эмуляция магнитофона (VST3)
+    lucerno-packages."lost-vinyls"                                # SuperflyDSP Lost Vinyls – эмуляция винилового проигрывателя (VST3)
     lucerno-packages.pitchnet                                     # Нейросетевой корректор высоты тона (только VST3, standalone не собираю)
     lucerno-packages.tal-vocoder-2                                # TAL-Vocoder-2 — винтажный вокодер (VST3 + CLAP)
     rnnoise-plugin                                                # Нейро шумодав для голоса Real-time

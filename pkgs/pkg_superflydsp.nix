@@ -67,24 +67,23 @@ let
 
 in
 {
-  lostVinyls = mkSuperfly {
+  "lost-vinyls" = mkSuperfly {
     pname = "lost-vinyls";
     inherit (versions.lostVinyls) version url hash;
     vst3Dir = "Lost-Vinyls.vst3";
     description = "SuperflyDSP Lost Vinyls – эмуляция винилового проигрывателя (VST3)";
   };
-
-  lostTapes = mkSuperfly {
+  "lost-tapes" = mkSuperfly {
     pname = "lost-tapes";
     inherit (versions.lostTapes) version url hash;
     vst3Dir = "Lost-Tapes.vst3";
     description = "SuperflyDSP Lost Tapes – эмуляция магнитофона (VST3)";
   };
-
-  lostSamplers = mkSuperfly {
+  "lost-samplers" = mkSuperfly {
     pname = "lost-samplers";
     inherit (versions.lostSamplers) version url hash;
     vst3Dir = "Lost-Samplers.vst3";
     description = "SuperflyDSP Lost Samplers – эмуляция шумов сэмплеров (VST3)";
   };
 }
+
