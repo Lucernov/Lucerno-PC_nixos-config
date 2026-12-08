@@ -42,7 +42,7 @@ let
   cpupower = linuxPackages_zen.cpupower;
 
   reaper-wrapper = writeShellApplication {
-    name = "reaper";
+    name = "reaper-wrapped";
     runtimeInputs = [
       util-linux
       coreutils
