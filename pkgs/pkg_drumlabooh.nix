@@ -4,7 +4,9 @@
 #   • drumlabooh       — single-channel
 #   • drumlabooh-multi — multi-channel
 #
-# Оба — один хелпер mkDrumlabooh, отличаются именем архива и hash.
+# Оба — один хелпер mkDrumlabooh. Архивы называются <base>.zip,
+# распакованная папка — <base>, где <base> = "drumlabooh.lv2" или
+# "drumlabooh-multi.lv2".
 #
 # ⚠️ ВАЖНО про pkgupdate:
 #   Порядок в update-all-pkgs.sh — drumlabooh → drumlabooh-multi, по той же
@@ -21,12 +23,14 @@
 }:
 
 let
-  mkDrumlabooh = { pname, version, archiveName, hash, description }:
+  # archiveBase — имя и архива, и распакованной папки. Например
+  # "drumlabooh.lv2" → "drumlabooh.lv2.zip" (URL) и "drumlabooh.lv2" (cp).
+  mkDrumlabooh = { pname, version, archiveBase, hash, description }:
     stdenv.mkDerivation (finalAttrs: {
       inherit pname version;
 
       src = fetchurl {
-        url = "https://github.com/psemiletov/drumlabooh/releases/download/${finalAttrs.version}/${archiveName}.zip";
+        url = "https://github.com/psemiletov/drumlabooh/releases/download/${finalAttrs.version}/${archiveBase}.zip";
         inherit hash;
       };
 
@@ -49,7 +53,7 @@ let
       installPhase = ''
         runHook preInstall
         mkdir -p $out/lib/lv2
-        cp -r ${archiveName}.lv2 $out/lib/lv2/
+        cp -r ${archiveBase} $out/lib/lv2/
         runHook postInstall
       '';
 
@@ -65,7 +69,7 @@ in
   drumlabooh = mkDrumlabooh {
     pname = "drumlabooh";
     version = "14.2.0";
-    archiveName = "drumlabooh";
+    archiveBase = "drumlabooh.lv2";
     hash = "sha256-oXjMNJ57IlzfWHa0s+h1qd/3lo/Ixw4LFg7uz6//MEU=";
     description = "Drumlabooh – drum sampler LV2 plugin (single-channel)";
   };
@@ -73,7 +77,7 @@ in
   drumlabooh-multi = mkDrumlabooh {
     pname = "drumlabooh-multi";
     version = "14.2.0";
-    archiveName = "drumlabooh-multi";
+    archiveBase = "drumlabooh-multi.lv2";
     hash = "sha256-UxlGOJ85I9CYE5l1chONAMLpSHllE0s+Zi4KkfmeGMc=";
     description = "Drumlabooh Multi – drum sampler LV2 plugin (multi-channel)";
   };
