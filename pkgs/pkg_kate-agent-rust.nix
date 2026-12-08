@@ -61,7 +61,9 @@ stdenv.mkDerivation (finalAttrs: {
 
   # Распаковываем вручную и указываем, что работаем в текущей папке
   unpackPhase = ''
-    tar --extract --file $src
+    runHook preUnpack
+    zstd -d -c $src | tar -xf -
+    runHook postUnpack
   '';
   sourceRoot = ".";
 

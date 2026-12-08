@@ -18,82 +18,82 @@ let
 
   dirContents = builtins.readDir ./.;
 
-    pkgFileNames = builtins.attrNames (
-      lib.filterAttrs (name: type:
-        type == "regular" && builtins.match "pkg_.*\\.nix" name != null
-      ) dirContents
-    );
+  pkgFileNames = builtins.attrNames (
+    lib.filterAttrs (name: type:
+      type == "regular" && builtins.match "pkg_.*\\.nix" name != null
+    ) dirContents
+  );
 
-    fileToPkgName = file:
-      builtins.head (builtins.match "pkg_(.*)\\.nix" file);
+  fileToPkgName = file:
+    builtins.head (builtins.match "pkg_(.*)\\.nix" file);
 
-    processPkgFile = acc: file: let
-      result = lib.callPackageWith pkgsWithVersions ./${file} { };
-    in
-      if lib.isDerivation result then
-        acc // { "${fileToPkgName file}" = result; }
-      else if builtins.isAttrs result then
-        acc // result
-      else
-        builtins.throw "pkgs/${file}: callPackage вернул не деривацию и не аттрибутный набор";
+  processPkgFile = acc: file: let
+    result = lib.callPackageWith pkgsWithVersions ./${file} { };
+  in
+    if lib.isDerivation result then
+      acc // { "${fileToPkgName file}" = result; }
+    else if builtins.isAttrs result then
+      acc // result
+    else
+      builtins.throw "pkgs/${file}: callPackage вернул не деривацию и не аттрибутный набор";
 
-    autoPkgs = builtins.foldl' processPkgFile { } pkgFileNames;
+  autoPkgs = builtins.foldl' processPkgFile { } pkgFileNames;
 
-    # 2. АВТОМАТИЧЕСКОЕ ОБНАРУЖЕНИЕ ОБЁРТОК (только файлы `wrap_*.nix`)
-    # Обёртки не попадают в `export` (nix-update их не увидит),
-    # но доступны в системе как lucerno-packages.<имя>.
-    wrapFileNames = builtins.attrNames (
-      lib.filterAttrs (name: type:
-        type == "regular" && builtins.match "wrap_.*\\.nix" name != null
-      ) dirContents
-    );
+  # 2. АВТОМАТИЧЕСКОЕ ОБНАРУЖЕНИЕ ОБЁРТОК (только файлы `wrap_*.nix`)
+  # Обёртки не попадают в `export` (nix-update их не увидит),
+  # но доступны в системе как lucerno-packages.<имя>.
+  wrapFileNames = builtins.attrNames (
+    lib.filterAttrs (name: type:
+      type == "regular" && builtins.match "wrap_.*\\.nix" name != null
+    ) dirContents
+  );
 
-    fileToWrapName = file:
-      builtins.head (builtins.match "wrap_(.*)\\.nix" file);
+  fileToWrapName = file:
+    builtins.head (builtins.match "wrap_(.*)\\.nix" file);
 
-    processWrapFile = acc: file: let
-      result = lib.callPackageWith pkgsWithVersions ./${file} { };
-    in
-      if lib.isDerivation result then
-        acc // { "${fileToWrapName file}" = result; }
-      else
-        builtins.throw "pkgs/${file}: wrap_* должен вернуть деривацию";
+  processWrapFile = acc: file: let
+    result = lib.callPackageWith pkgsWithVersions ./${file} { };
+  in
+    if lib.isDerivation result then
+      acc // { "${fileToWrapName file}" = result; }
+    else
+      builtins.throw "pkgs/${file}: wrap_* должен вернуть деривацию";
 
-    internalWrappers = builtins.foldl' processWrapFile { } wrapFileNames;
+  internalWrappers = builtins.foldl' processWrapFile { } wrapFileNames;
 
-    # 3. ПРОВЕРКА КОЛЛИЗИЙ ИМЁН
-    # Защита от ситуации, когда есть и pkg_qmmp.nix, и wrap_qmmp.nix.
-    # Если такое случится, сборка упадёт с понятной ошибкой, а не
-    # молча перезапишет пакет обёрткой и сломает nix-update.
-    collisions = builtins.filter
-      (n: builtins.hasAttr n autoPkgs)
-      (builtins.attrNames internalWrappers);
+  # 3. ПРОВЕРКА КОЛЛИЗИЙ ИМЁН
+  # Защита от ситуации, когда есть и pkg_qmmp.nix, и wrap_qmmp.nix.
+  # Если такое случится, сборка упадёт с понятной ошибкой, а не
+  # молча перезапишет пакет обёрткой и сломает nix-update.
+  collisions = builtins.filter
+    (n: builtins.hasAttr n autoPkgs)
+    (builtins.attrNames internalWrappers);
 
-    # 4. ХЕЛПЕРЫ (не экспортируются, не являются деривациями)
-    jackWrap = pkg: pkgs.symlinkJoin {
-      name = "${lib.getName pkg}-pw-jack";
-      paths = [ pkg ];
-      nativeBuildInputs = [ pkgs.makeWrapper ];
-      postBuild = ''
-        for b in $out/bin/*; do
-          [ -f "$b" ] || continue
-          wrapProgram "$b" --prefix LD_LIBRARY_PATH : "${pkgs.pipewire.jack}/lib"
-        done
-      '';
-    };
-
-  in {
-    inherit jackWrap;
-
-    # Если есть коллизии — падаем с ошибкой. Иначе собираем финальный аттрибут-сет.
-    lucerno-packages =
-      if collisions == [] then
-        autoPkgs // internalWrappers
-      else
-        builtins.throw "pkgs/: конфликт имён [${builtins.concatStringsSep ", " collisions}]: одновременно существуют pkg_<name>.nix и wrap_<name>.nix";
-
-    lucerno-internal = builtins.attrNames internalWrappers;
+  # 4. ХЕЛПЕРЫ (не экспортируются, не являются деривациями)
+  jackWrap = pkg: pkgs.symlinkJoin {
+    name = "${lib.getName pkg}-pw-jack";
+    paths = [ pkg ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      for b in $out/bin/*; do
+        [ -f "$b" ] || continue
+        wrapProgram "$b" --prefix LD_LIBRARY_PATH : "${pkgs.pipewire.jack}/lib"
+      done
+    '';
   };
+
+in {
+  inherit jackWrap;
+
+  # Если есть коллизии — падаем с ошибкой. Иначе собираем финальный аттрибут-сет.
+  lucerno-packages =
+    if collisions == [] then
+      autoPkgs // internalWrappers
+    else
+      builtins.throw "pkgs/: конфликт имён [${builtins.concatStringsSep ", " collisions}]: одновременно существуют pkg_<name>.nix и wrap_<name>.nix";
+
+  lucerno-internal = builtins.attrNames internalWrappers;
+};
 
 in {
   # ================================================================
