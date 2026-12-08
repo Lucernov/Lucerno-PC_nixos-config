@@ -29,13 +29,23 @@ let
 
   processPkgFile = acc: file: let
     result = lib.callPackageWith pkgsWithVersions ./${file} { };
+    # Ключи, которые этот файл добавит в acc. Для деривации — один ключ из
+    # имени файла, для attrset — все ключи из него.
+    newKeys =
+      if lib.isDerivation result then [ (fileToPkgName file) ]
+      else if builtins.isAttrs result then builtins.attrNames result
+      else builtins.throw "pkgs/${file}: callPackage вернул не деривацию и не аттрибутный набор";
+    # Пересечение с уже накопленными ключами (защита от тихой перезаписи
+    # между pkg_audio-assault.nix и будущим pkg_amp-locker.nix и т.п.).
+    # wrap_* сюда не входит — для них есть отдельная проверка collisions.
+    overlap = builtins.filter (n: builtins.hasAttr n acc) newKeys;
   in
-    if lib.isDerivation result then
+    if overlap != [] then
+      builtins.throw "pkgs/${file}: конфликт ключей [${builtins.concatStringsSep ", " overlap}] — уже определены в другом pkg_*.nix"
+    else if lib.isDerivation result then
       acc // { "${fileToPkgName file}" = result; }
-    else if builtins.isAttrs result then
-      acc // result
     else
-      builtins.throw "pkgs/${file}: callPackage вернул не деривацию и не аттрибутный набор";
+      acc // result;
 
   autoPkgs = builtins.foldl' processPkgFile { } pkgFileNames;
 
