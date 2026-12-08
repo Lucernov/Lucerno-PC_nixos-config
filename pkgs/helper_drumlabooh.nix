@@ -1,11 +1,11 @@
-# pkgs/mk-drumlabooh.nix
+# pkgs/helper_drumlabooh.nix
 #
 # Хелпер для Drumlabooh (single-channel + multi-channel). Один репозиторий,
 # одинаковые зависимости, отличаются именем архива.
 #
 # Хелпер НЕ предназначен для прямого использования — только через
 # pkg_drumlabooh.nix / pkg_drumlabooh-multi.nix. Это нужно, чтобы
-# `nix-update` не путался (см. mk-gearmulator.nix).
+# `nix-update` не путался (см. helper_gearmulator.nix).
 #
 # archiveBase — имя и архива (<base>.zip), и распакованной папки <base>.
 # Например "drumlabooh.lv2" → "drumlabooh.lv2.zip" (URL) и "drumlabooh.lv2" (cp).

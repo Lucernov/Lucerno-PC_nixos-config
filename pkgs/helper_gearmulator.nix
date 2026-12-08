@@ -1,4 +1,4 @@
-# pkgs/mk-gearmulator.nix
+# pkgs/helper_gearmulator.nix
 #
 # Хелпер для плагинов dsp56300/gearmulator (je8086, ostirus).
 # Один репозиторий, одинаковые зависимости, отличаются product name.

@@ -12,8 +12,8 @@ let
 
     pkgsWithVersions = pkgs // {
       inherit versions;
-      mkGearmulator = pkgs.callPackage ./helper_mk-gearmulator.nix { };
-      mkDrumlabooh  = pkgs.callPackage ./helper_mk-drumlabooh.nix { };
+      mkGearmulator = pkgs.callPackage ./helper_gearmulator.nix { };
+      mkDrumlabooh  = pkgs.callPackage ./helper_drumlabooh.nix { };
     };
 
     dirContents = builtins.readDir ./.;
