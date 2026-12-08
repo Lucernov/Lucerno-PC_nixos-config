@@ -19,16 +19,12 @@
 , versions
 }:
 
-let
-  inherit (versions.mtpdk) version url hash;
-in
-
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "mtpdk";
-  inherit version;
+  version = versions.mtpdk.version;
 
   src = fetchurl {
-    inherit url hash;
+    inherit (versions.mtpdk) url hash;
   };
 
   nativeBuildInputs = [ unzip autoPatchelfHook ];
@@ -71,4 +67,4 @@ stdenv.mkDerivation {
     platforms = [ "x86_64-linux" ];
     sourceProvenance = [ sourceTypes.binaryNativeCode ];
   };
-}
+})

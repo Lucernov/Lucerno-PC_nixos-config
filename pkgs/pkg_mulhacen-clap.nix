@@ -47,23 +47,19 @@
 , versions
 }:
 
-let
-  inherit (versions.mulhacen-clap) version url hash factoryUrl factoryHash;
-in
-
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "mulhacen-clap";
-  inherit version;
+  version = versions.mulhacen-clap.version;
 
   # Берём плагин из GitHub Releases
   src = fetchurl {
-    inherit url hash;
+    inherit (versions.mulhacen-clap) url hash;
   };
 
   # Берём factory-ресурсы из GitHub Releases
   factorySrc = fetchurl {
-    url = factoryUrl;
-    hash = factoryHash;
+    url = versions.mulhacen-clap.factoryUrl;
+    hash = versions.mulhacen-clap.factoryHash;
   };
 
   nativeBuildInputs = [ autoPatchelfHook xz ];
@@ -110,4 +106,4 @@ stdenv.mkDerivation {
     platforms = [ "x86_64-linux" ];
     sourceProvenance = [ sourceTypes.binaryNativeCode ];
   };
-}
+})

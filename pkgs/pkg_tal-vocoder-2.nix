@@ -30,16 +30,12 @@
 , versions
 }:
 
-let
-  inherit (versions.tal-vocoder-2) version url hash;
-in
-
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "tal-vocoder-2";
-  inherit version;
+  version = versions.tal-vocoder-2.version;
 
   src = fetchurl {
-    inherit url hash;
+    inherit (versions.tal-vocoder-2) url hash;
   };
 
   nativeBuildInputs = [ unzip autoPatchelfHook ];
@@ -87,4 +83,4 @@ stdenv.mkDerivation {
     platforms = [ "x86_64-linux" ];
     sourceProvenance = [ sourceTypes.binaryNativeCode ];
   };
-}
+})

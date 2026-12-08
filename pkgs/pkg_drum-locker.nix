@@ -9,16 +9,12 @@
 , versions
 }:
 
-let
-  inherit (versions.drum-locker) version url hash;
-in
-
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "drum-locker";
-  inherit version;
+  version = versions.drum-locker.version;
 
   src = fetchurl {
-    inherit url hash;
+    inherit (versions.drum-locker) url hash;
   };
 
   nativeBuildInputs = [ unzip autoPatchelfHook ];
@@ -54,4 +50,4 @@ stdenv.mkDerivation {
     platforms = [ "x86_64-linux" ];
     sourceProvenance = [ sourceTypes.binaryNativeCode ];
   };
-}
+})

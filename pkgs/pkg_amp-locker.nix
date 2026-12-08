@@ -17,16 +17,12 @@
 , versions
 }:
 
-let
-  inherit (versions.amp-locker) version url hash;
-in
-
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "amp-locker";
-  inherit version;
+  version = versions.amp-locker.version;
 
   src = fetchurl {
-    inherit url hash;
+    inherit (versions.amp-locker) url hash;
   };
 
   nativeBuildInputs = [ unzip autoPatchelfHook ];
@@ -68,4 +64,4 @@ stdenv.mkDerivation {
     platforms = [ "x86_64-linux" ];
     sourceProvenance = [ sourceTypes.binaryNativeCode ];
   };
-}
+})

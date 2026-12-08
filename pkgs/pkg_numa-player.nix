@@ -40,16 +40,12 @@
 , versions
 }:
 
-let
-  inherit (versions.numa-player) version url hash;
-in
-
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "numa-player";
-  inherit version;
+  version = versions.numa-player.version;
 
   src = fetchurl {
-    inherit url hash;
+    inherit (versions.numa-player) url hash;
   };
 
   nativeBuildInputs = [ dpkg autoPatchelfHook makeWrapper ];
@@ -141,4 +137,4 @@ stdenv.mkDerivation {
     platforms = [ "x86_64-linux" ];
     sourceProvenance = [ sourceTypes.binaryNativeCode ];
   };
-}
+})

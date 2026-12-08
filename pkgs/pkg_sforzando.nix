@@ -27,16 +27,12 @@
 , zenity  # Утилита для графических диалогов (GTK). Требуется Sforzando для выбора папки Aria Engine при первом запуске
 }:
 
-let
-  inherit (versions.sforzando) version url hash;
-in
-
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "sforzando";
-  inherit version;
+  version = versions.sforzando.version;
 
   src = fetchurl {
-    inherit url hash;
+    inherit (versions.sforzando) url hash;
   };
 
   nativeBuildInputs = [ unzip dpkg autoPatchelfHook makeWrapper ];
@@ -175,4 +171,4 @@ stdenv.mkDerivation {
     sourceProvenance = [ sourceTypes.binaryNativeCode ];
     maintainers = [ ];
   };
-}
+})

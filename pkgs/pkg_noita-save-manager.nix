@@ -58,7 +58,7 @@ let
     };
   };
 in
-python3.pkgs.buildPythonApplication rec {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "noita-save-manager";
   version = "0.1.4-unstable-2021-08-10";
   pyproject = true;
@@ -73,7 +73,7 @@ python3.pkgs.buildPythonApplication rec {
   };
 
   desktopItem = makeDesktopItem {
-    name = pname;
+    name = finalAttrs.pname;
     exec = "noita_save_manager";
     comment = "Noita Savegame manager";
     desktopName = "Noita Save Manager";
@@ -93,7 +93,7 @@ python3.pkgs.buildPythonApplication rec {
     pysimplegui
   ];
 
-  desktopItems = [ desktopItem ];
+  desktopItems = [ finalAttrs.desktopItem ];
 
   postInstall = ''
     SAVE_MANAGER="$(find "$out" -name save_manager.py)"
@@ -119,4 +119,4 @@ python3.pkgs.buildPythonApplication rec {
     mainProgram = "noita_save_manager";
     platforms = platforms.linux;
   };
-}
+})

@@ -12,13 +12,9 @@
 , versions
 }:
 
-let
-  version = versions.air-g-plugins.version;
-in
-
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "air-g-plugins";
-  inherit version;
+  version = versions.air-g-plugins.version;
 
   # Архив берётся из GitHub Releases
   src = fetchurl {
@@ -51,4 +47,4 @@ stdenv.mkDerivation {
     license = licenses.unfree;
     platforms = [ "x86_64-linux" ];
   };
-}
+})

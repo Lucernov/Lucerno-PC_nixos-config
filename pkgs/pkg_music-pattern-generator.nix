@@ -62,7 +62,7 @@
 , udev
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "music-pattern-generator";
   version = "2.2.0";
 
@@ -72,7 +72,7 @@ stdenv.mkDerivation rec {
     #   имя файла:  mpg_2_2_installer_lin.deb
     # Для nix-update это не проблема, так как он ищет версию по паттерну
     # v${version}, а остальное вычисляется через builtins.replaceStrings.
-    url = "https://github.com/hisschemoller/music-pattern-generator/releases/download/v${version}/mpg_${builtins.replaceStrings ["."] ["_"] (lib.removeSuffix ".0" version)}_installer_lin.deb";
+    url = "https://github.com/hisschemoller/music-pattern-generator/releases/download/v${finalAttrs.version}/mpg_${builtins.replaceStrings ["."] ["_"] (lib.removeSuffix ".0" finalAttrs.version)}_installer_lin.deb";
     hash = "sha256-L83MCo1TqSbt+4MwRXWCVgegpuYEYNLrjrJnzPMwLwE=";
   };
 
@@ -204,4 +204,4 @@ stdenv.mkDerivation rec {
     sourceProvenance = [ sourceTypes.binaryNativeCode ];
     mainProgram = "mpg";
   };
-}
+})

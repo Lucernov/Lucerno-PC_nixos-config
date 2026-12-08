@@ -11,13 +11,9 @@
 , versions
 }:
 
-let
-  version = versions.ot-piano-s.version;
-in
-
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "ot-piano-s";
-  inherit version;
+  version = versions.ot-piano-s.version;
 
   # Берём файл из GitHub Releases
   src = fetchurl {
@@ -51,4 +47,5 @@ stdenv.mkDerivation {
     license = licenses.gpl3Only;
     platforms = [ "x86_64-linux" ];
   };
-}
+})
+

@@ -12,13 +12,9 @@
 , versions
 }:
 
-let
-  version = versions.orchestools.version;
-in
-
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "orchestools";
-  inherit version;
+  version = versions.orchestools.version;
 
   # Берём все 4 архива из GitHub Releases
   srcs = [
@@ -74,4 +70,4 @@ stdenv.mkDerivation {
     license = licenses.gpl3Only;
     platforms = [ "x86_64-linux" ];
   };
-}
+})
