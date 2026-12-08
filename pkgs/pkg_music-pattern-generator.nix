@@ -11,6 +11,8 @@
 #   - Иконка кладётся и в hicolor/512x512/apps/ (для KDE), и в pixmaps/
 #     (fallback для старых DE).
 #   - Categories=AudioVideo;Audio;Music; — иначе KDE кладёт в «Служебные».
+#   - .desktop и icon ОБЯЗАТЕЛЬНЫ: раньше `if [ -f ... ]` тихо
+#     пропускал их копирование, и приложение не появлялось в меню.
 
 { lib
 , stdenv
@@ -140,15 +142,25 @@ stdenv.mkDerivation (finalAttrs: {
     # Симлинк для libudev.so.0 (NW.js/Chromium ищет именно эту старую версию)
     ln -sf ${lib.getLib systemd}/lib/libudev.so $out/opt/music-pattern-generator/libudev.so.0
 
-    # .desktop-файл
+    # .desktop-файл — ОБЯЗАТЕЛЕН. Раньше `if [ -f ...]` тихо пропускал
+    # копирование, и приложение не появлялось в меню KDE. Проверяем оба
+    # возможных места (usr/ или opt/) и падаем явно, если нет ни одного.
     mkdir -p $out/share/applications
     if [ -f usr/share/applications/music-pattern-generator.desktop ]; then
       cp usr/share/applications/music-pattern-generator.desktop $out/share/applications/
     elif [ -f opt/music-pattern-generator/music-pattern-generator.desktop ]; then
       cp opt/music-pattern-generator/music-pattern-generator.desktop $out/share/applications/
+    else
+      echo "ERROR: .desktop не найден ни в usr/share/applications/, ни в opt/music-pattern-generator/"
+      echo "Содержимое usr/share/applications/:"
+      ls -la usr/share/applications/ 2>/dev/null || echo "  (нет папки)"
+      echo "Содержимое opt/music-pattern-generator/:"
+      ls -la opt/music-pattern-generator/ 2>/dev/null || echo "  (нет папки)"
+      exit 1
     fi
 
-    # Иконка — в hicolor (KDE ищет в первую очередь там) + дубль в pixmaps (fallback)
+    # Иконка — ОБЯЗАТЕЛЬНА. Если её нет, KDE покажет «битую» иконку
+    # (или дефолтную), и это выглядит как сломанный пакет.
     if [ -f opt/music-pattern-generator/img/icon.png ]; then
       mkdir -p $out/share/icons/hicolor/512x512/apps
       cp opt/music-pattern-generator/img/icon.png \
@@ -157,24 +169,29 @@ stdenv.mkDerivation (finalAttrs: {
       mkdir -p $out/share/pixmaps
       cp opt/music-pattern-generator/img/icon.png \
         $out/share/pixmaps/music-pattern-generator.png
+    else
+      echo "ERROR: иконка opt/music-pattern-generator/img/icon.png не найдена"
+      echo "Содержимое opt/music-pattern-generator/img/:"
+      ls -la opt/music-pattern-generator/img/ 2>/dev/null || echo "  (нет папки)"
+      exit 1
     fi
 
-    # Исправляем .desktop: путь /opt/... → mpg, иконка, категория
-    if [ -f $out/share/applications/music-pattern-generator.desktop ]; then
-      sed -i \
-        -e 's|^Exec=.*|Exec=mpg %U|' \
-        -e 's|^Icon=.*|Icon=music-pattern-generator|' \
-        $out/share/applications/music-pattern-generator.desktop
+    # Исправляем .desktop: путь /opt/... → mpg, иконка, категория.
+    # Файл гарантированно лежит в $out/share/applications/ (проверено выше),
+    # поэтому `if [ -f ...]` больше не нужен.
+    sed -i \
+      -e 's|^Exec=.*|Exec=mpg %U|' \
+      -e 's|^Icon=.*|Icon=music-pattern-generator|' \
+      $out/share/applications/music-pattern-generator.desktop
 
-      # Categories — для KDE «Мультимедиа → Аудио и музыка»
-      # Fallback на случай, если апстрим уберёт строку из .desktop
-      if grep -q '^Categories=' $out/share/applications/music-pattern-generator.desktop; then
-        sed -i 's|^Categories=.*|Categories=AudioVideo;Audio;Music;|' \
-          $out/share/applications/music-pattern-generator.desktop
-      else
-        echo 'Categories=AudioVideo;Audio;Music;' >> \
-          $out/share/applications/music-pattern-generator.desktop
-      fi
+    # Categories — для KDE «Мультимедиа → Аудио и музыка»
+    # Fallback на случай, если апстрим уберёт строку из .desktop
+    if grep -q '^Categories=' $out/share/applications/music-pattern-generator.desktop; then
+      sed -i 's|^Categories=.*|Categories=AudioVideo;Audio;Music;|' \
+        $out/share/applications/music-pattern-generator.desktop
+    else
+      echo 'Categories=AudioVideo;Audio;Music;' >> \
+        $out/share/applications/music-pattern-generator.desktop
     fi
 
     # Обёртка для запуска NW.js

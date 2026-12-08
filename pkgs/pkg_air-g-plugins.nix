@@ -38,6 +38,22 @@ stdenv.mkDerivation (finalAttrs: {
     runHook preInstall
     mkdir -p $out/lib/vst3
     cp -r ./*.vst3 $out/lib/vst3/
+
+    # Fail-safe: коллекция Air-G по состоянию на 1.0 содержит 25 .vst3.
+    # `cp -r ./*.vst3` работает при наличии хотя бы одного файла, поэтому
+    # при повреждённом/неполном архиве (например, распаковка сломалась и
+    # извлёкся 1 файл) пакет «успешно» соберётся с частичным набором.
+    # Порог 20 оставляет запас на случай, если апстрим уберёт пару
+    # плагинов, но ловит драматическое усыхание коллекции.
+    # При намеренном изменении состава — обновить порог здесь.
+    count=$(find "$out/lib/vst3" -maxdepth 1 -type d -name "*.vst3" | wc -l)
+    if [ "$count" -lt 20 ]; then
+      echo "ERROR: ожидалось >=20 .vst3 в коллекции Air-G, найдено $count"
+      echo "Содержимое $out/lib/vst3/:"
+      ls -la "$out/lib/vst3/"
+      exit 1
+    fi
+
     runHook postInstall
   '';
 

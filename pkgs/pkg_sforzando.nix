@@ -106,12 +106,32 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p $out/share/plogue-sforzando
     cp -r extracted/opt/Plogue/* $out/share/plogue-sforzando/
 
-    # Копируем VST3 и CLAP
+    # Копируем VST3. Раньше стояло `|| true` — если Plogue уберёт VST3
+    # из .deb, пакет собирался с пустым $out/lib/vst3/ и никто не замечал.
+    #
+    # ВАЖНО: проверяем НЕ `compgen -G` — это bashism, недоступный в
+    # build-песочнице (ошибка "compgen: command not found"). Используем
+    # POSIX-совместимый `find | wc -l`, работает в любом окружении.
     mkdir -p $out/lib/vst3
-    cp -r extracted/usr/lib/vst3/* $out/lib/vst3/ || true
+    cp -r extracted/usr/lib/vst3/* $out/lib/vst3/ 2>/dev/null || true
+    vst3_count=$(find "$out/lib/vst3" -mindepth 1 -maxdepth 1 | wc -l)
+    if [ "$vst3_count" -eq 0 ]; then
+      echo "ERROR: в .deb нет VST3 (extracted/usr/lib/vst3/ пуст) — сломался апстрим"
+      echo "Содержимое extracted/usr/lib/vst3/:"
+      ls -la extracted/usr/lib/vst3/ 2>/dev/null || echo "  (нет папки)"
+      exit 1
+    fi
 
+    # Копируем CLAP. Та же логика: find вместо compgen.
     mkdir -p $out/lib/clap
-    cp -r extracted/usr/lib/clap/* $out/lib/clap/ || true
+    cp -r extracted/usr/lib/clap/* $out/lib/clap/ 2>/dev/null || true
+    clap_count=$(find "$out/lib/clap" -mindepth 1 -maxdepth 1 | wc -l)
+    if [ "$clap_count" -eq 0 ]; then
+      echo "ERROR: в .deb нет CLAP (extracted/usr/lib/clap/ пуст) — сломался апстрим"
+      echo "Содержимое extracted/usr/lib/clap/:"
+      ls -la extracted/usr/lib/clap/ 2>/dev/null || echo "  (нет папки)"
+      exit 1
+    fi
 
     # Создаём обёртку для исполняемого файла с добавлением PATH для zenity
     mkdir -p $out/bin
@@ -122,11 +142,13 @@ stdenv.mkDerivation (finalAttrs: {
       --run 'export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"' \
       --chdir $out/share/plogue-sforzando/sforzando
 
-    # Копируем .desktop, иконки, документацию
+    # Копируем .desktop, иконки, документацию. Здесь `|| true` оставлен
+    # намеренно: .desktop/иконки — не критичны для работы (standalone
+    # запускается и без меню), а документация — тем более.
     mkdir -p $out/share
-    cp -r extracted/usr/share/applications $out/share/ || true
-    cp -r extracted/usr/share/icons $out/share/ || true
-    cp -r extracted/usr/share/doc $out/share/ || true
+    cp -r extracted/usr/share/applications $out/share/ 2>/dev/null || true
+    cp -r extracted/usr/share/icons $out/share/ 2>/dev/null || true
+    cp -r extracted/usr/share/doc $out/share/ 2>/dev/null || true
 
     # Приводим .desktop к стандартам KDE
     if [ -f $out/share/applications/plogue-sforzando.desktop ]; then

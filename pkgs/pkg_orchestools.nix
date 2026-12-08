@@ -62,6 +62,19 @@ stdenv.mkDerivation (finalAttrs: {
 
     # Удаляем возможные мусорные папки (например, __MACOSX)
     rm -rf $out/lib/vst3/__MACOSX 2>/dev/null || true
+
+    # Fail-safe: 4 архива (Brass/Perc/Strings/Winds) должны дать минимум
+    # по одному .vst3 каждый. Раньше `find -exec` молча ничего не делал,
+    # если в очередном архиве паттерн *.vst3 не совпал (апстрим переименовал
+    # папку или изменил глубину вложенности), и пакет собирался с пустым
+    # или частичным $out/lib/vst3/.
+    count=$(find "$out/lib/vst3" -maxdepth 1 -type d -name "*.vst3" | wc -l)
+    if [ "$count" -lt 4 ]; then
+      echo "ERROR: ожидалось >=4 .vst3 (по одному из каждого архива), найдено $count"
+      echo "Содержимое $out/lib/vst3/:"
+      ls -la "$out/lib/vst3/"
+      exit 1
+    fi
   '';
 
   meta = with lib; {
