@@ -11,6 +11,26 @@
 # потому что post-increment возвращает СТАРОЕ значение: при x=0 это
 # exit-код 1, и если когда-нибудь будет включён `set -e`, скрипт упадёт
 # на первом же успешном обновлении.
+#
+# ─────────────────────────────────────────────────────────────────
+# ВАЖНО про пакеты с общими хелперами (lib/mk-*.nix):
+# ─────────────────────────────────────────────────────────────────
+# Часть пакетов собрана через хелперы в pkgs/lib/ (je8086, ostirus,
+# drumlabooh, drumlabooh-multi). В их "тонких" файлах pkg_<name>.nix
+# лежит ТОЛЬКО конфиг хелпера (version/hash/product), а сам
+# stdenv.mkDerivation — в lib/mk-*.nix.
+#
+# `nix-update <name> --flake` без флагов следует за позицией атрибута
+# до lib/mk-*.nix, не находит там литерал `version = "..."` (там это
+# параметр функции), и молча завершается с "No changes detected".
+#
+# Решение — `--override-filename pkgs/pkg_<name>.nix`: nix-update
+# резолвит пакет через flake как обычно, но version/hash ищет и
+# записывает в УКАЗАННЫЙ файл. Это работает и не путает пары
+# je8086/ostirus и drumlabooh/drumlabooh-multi (у каждого — свой файл).
+#
+# Пакеты БЕЗ хелперов (pitchnet, tape-echo-2, music-pattern-generator,
+# shortcircuit-xt, tdr-nova) — плоские, --override-filename им не нужен.
 
 set -uo pipefail
 
@@ -280,9 +300,19 @@ fi
 echo ""
 echo "🔄 [2/2] nix-update (pkg_*.nix)..."
 
-for pkg in je8086 ostirus drumlabooh drumlabooh-multi pitchnet; do
-  run_pkg "$pkg"
-done
+# ── Пакеты с общими хелперами в pkgs/lib/ ──────────────────────────
+# Их "тонкие" файлы pkg_<name>.nix содержат только конфиг хелпера;
+# сам stdenv.mkDerivation лежит в lib/mk-*.nix. Без --override-filename
+# nix-update проваливается в lib/mk-*.nix, не находит там литерал
+# version = "..." (это параметр функции) и молча выходит с
+# "No changes detected". Флаг указывает, где именно искать version/hash.
+run_pkg je8086           --override-filename pkgs/pkg_je8086.nix
+run_pkg ostirus          --override-filename pkgs/pkg_ostirus.nix
+run_pkg drumlabooh       --override-filename pkgs/pkg_drumlabooh.nix
+run_pkg drumlabooh-multi --override-filename pkgs/pkg_drumlabooh-multi.nix
+
+# ── Плоские пакеты (обычные nix-update) ────────────────────────────
+run_pkg pitchnet
 run_pkg tape-echo-2 --version-regex 'tape-echo-2-v(.*)'
 run_pkg music-pattern-generator --version-regex 'v(.*)'
 
