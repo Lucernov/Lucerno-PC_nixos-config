@@ -40,7 +40,7 @@
       check-flake = "cd ${myLib.home}/${myLib.configDirName} && nix flake check --no-build";
 
       # ========== Автообновление плагинов ==========
-      pkgupdate = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/update-all-pkgs.sh";
+      pkgupdate = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/update-all-pkgs.sh ${myLib.home}/${myLib.configDirName}";
       # satordist2 намеренно НЕ включён: апстрим не ставит git-теги, nix-update видит только старый v0.6.5 и понижает версию
       # Процедура проверки и ручного обновления — в шапке pkgs/pkg_satordist2.nix
 

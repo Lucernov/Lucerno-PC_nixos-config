@@ -6,6 +6,11 @@
 #
 # НЕ используем set -e: хотим продолжать после ошибок отдельных пакетов.
 # Критичные ошибки (нет файла, нет утилиты) → явный exit 1.
+#
+# Все инкременты счётчиков — в форме x=$((x + 1)), а не (( x++ )),
+# потому что post-increment возвращает СТАРОЕ значение: при x=0 это
+# exit-код 1, и если когда-нибудь будет включён `set -e`, скрипт упадёт
+# на первом же успешном обновлении.
 
 set -uo pipefail
 
@@ -124,6 +129,10 @@ update_via_versions_nix() {
   local cur_v cur_u cur_h version url fresh versioned trust hash
   local json html info raw base v pb hs algo hex backup
   local updated=0 failed=0
+  # Накапливаем имена проваленных пакетов, чтобы в конце положить
+  # их в глобальный FAIL одной записью "aur:pkg1 pkg2 …". Так итоговая
+  # сводка показывает не абстрактный "aur-batch", а конкретный список.
+  local -a FAILED_AUR=()
 
   echo "🚀 Обновление пакетов (AUR / API / HTML)..."
 
@@ -136,7 +145,8 @@ update_via_versions_nix() {
     esac
     echo "🔍 $nix_name [$mode]"
     grep -q "^  $nix_name *= *{" "$VERSIONS_FILE" \
-      || { echo "   ⚠️  нет блока в versions.nix"; (( failed++ )); continue; }
+      || { echo "   ⚠️  нет блока в versions.nix"
+           failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
 
     cur_v=$(get_field "$VERSIONS_FILE" "$nix_name" version)
     cur_u=$(get_field "$VERSIONS_FILE" "$nix_name" url)
@@ -146,30 +156,35 @@ update_via_versions_nix() {
     version=""; url=""; fresh=0
     if [[ $mode == api ]]; then
       json=$(curl -sf "$src") || json=""
-      [[ -n "$json" ]] || { echo "   ⚠️  API недоступен"; (( failed++ )); continue; }
+      [[ -n "$json" ]] || { echo "   ⚠️  API недоступен"
+                            failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
       version=$(printf '%s' "$json" | jq -r "$f3 // empty")
       url=$(printf '%s' "$json" | jq -r "$f4 // empty")
       [[ -n "$version" ]] && fresh=1
       echo "   🌐 API: ${version:-?}"
     elif [[ $mode == html ]]; then
       html=$(curl -sfL "$page") || html=""
-      [[ -n "$html" ]] || { echo "   ⚠️  страница недоступна"; (( failed++ )); continue; }
+      [[ -n "$html" ]] || { echo "   ⚠️  страница недоступна"
+                            failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
       [[ -n "$f3" ]] && version=$(html_match "$html" "$f3")
       if [[ -n "$version" ]]; then fresh=1; else version="$cur_v"; fi
       if [[ "$f4" == re:* ]]; then url=$(html_match "$html" "${f4#re:}"); else url="$f4"; fi
       echo "   🌐 страница: ${version:-?}"
     else
       info=$(curl -sf "https://aur.archlinux.org/rpc/?v=5&type=info&arg[]=$src") || info=""
-      [[ -n "$info" ]] || { echo "   ⚠️  AUR недоступен"; (( failed++ )); continue; }
+      [[ -n "$info" ]] || { echo "   ⚠️  AUR недоступен"
+                            failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
       raw=$(printf '%s' "$info" | jq -r '.results[0].Version // empty')
       base=$(printf '%s' "$info" | jq -r '.results[0].PackageBase // empty')
-      [[ -n "$raw" ]] || { echo "   ⚠️  пакет не найден в AUR"; (( failed++ )); continue; }
+      [[ -n "$raw" ]] || { echo "   ⚠️  пакет не найден в AUR"
+                           failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
       [[ -n "$base" ]] || base="$src"
       v="${raw#*:}"; version="${v%-*}"          # epoch и pkgrel долой
       url="${f3//%s/$version}"
     fi
     [[ -n "$version" && -n "$url" ]] \
-      || { echo "   ⚠️  не получены version/url"; (( failed++ )); continue; }
+      || { echo "   ⚠️  не получены version/url"
+           failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
 
     # Версия внутри URL → смена версии гарантированно меняет файл
     versioned=0; [[ "$url" == *"$version"* ]] && versioned=1
@@ -197,7 +212,8 @@ update_via_versions_nix() {
       fi
       echo "   ⏳ качаем файл ($(remote_size "$url") байт)"
       hash=$(prefetch_sha256 "$url") || hash=""
-      [[ -n "$hash" ]] || { echo "   ❌ хеш не получен"; (( failed++ )); continue; }
+      [[ -n "$hash" ]] || { echo "   ❌ хеш не получен"
+                            failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
       echo "   🔑 $hash"
     fi
 
@@ -220,12 +236,20 @@ update_via_versions_nix() {
        || "$(get_field "$VERSIONS_FILE" "$nix_name" url)"     != "$url" \
        || "$(get_field "$VERSIONS_FILE" "$nix_name" hash)"    != "$hash" ]]; then
       cp "$backup" "$VERSIONS_FILE"; rm -f "$backup"
-      echo "   ❌ запись не подтвердилась — откат"; (( failed++ )); continue
+      echo "   ❌ запись не подтвердилась — откат"
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
     fi
-    rm -f "$backup"; echo "   📝 записано и проверено"; (( updated++ ))
+    rm -f "$backup"; echo "   📝 записано и проверено"; updated=$((updated + 1))
   done
 
   echo "🎉 AUR/HTML/API: обновлено $updated, провалено $failed"
+
+  # Регистрируем провалы в глобальном FAIL одной записью со списком имён.
+  # Так итоговая сводка покажет "aur:pkg1 pkg2 …" вместо безликого "aur-batch".
+  if (( failed > 0 )); then
+    FAIL+=("aur:${FAILED_AUR[*]}")
+  fi
+
   # success, если хоть что-то обновилось ИЛИ нечего было обновлять (все up-to-date)
   (( updated > 0 || failed == 0 ))
 }
@@ -246,11 +270,11 @@ run_pkg() {
 
 echo ""
 echo "🔄 [1/2] AUR / HTML / API (versions.nix)..."
+# Функция сама добавляет FAIL при провалах; здесь — только OK на успех,
+# чтобы не было двойного учёта при частичном провале (часть обновилась,
+# часть упала: OK=("aur-batch"), FAIL=("aur:…")).
 if update_via_versions_nix; then
   OK+=("aur-batch")
-else
-  echo "  ⚠️  aur-batch: все пакеты провалились"
-  FAIL+=("aur-batch")
 fi
 
 echo ""
