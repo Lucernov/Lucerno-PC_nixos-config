@@ -8,23 +8,15 @@ let
   #  или уже вычисленный `pkgs` из конфигурации системы)
   # ================================================================
   buildPackages = pkgs: let
-    # Для удобства и корректности обращаемся к lib через pkgs
-    lib = pkgs.lib;
+  lib = pkgs.lib;
 
-    # ----------------------------------------------------------------
-    # ВАЖНО: версии подмешиваем как AUTOARG, а не как явный аргумент.
-    # `pkgs.callPackage f { inherit versions; }` передаёт `versions`
-    # БЕЗУСЛОВНО — даже если в сигнатуре `f` его нет, что даёт ошибку
-    # «function called with unexpected argument 'versions'».
-    #
-    # `lib.callPackageWith` (в отличие от `callPackage`) подмешивает
-    # autoArgs через `intersectAttrs (functionArgs f) autoArgs`, поэтому
-    # `versions` получит только тот пакет, который его объявил.
-    # ----------------------------------------------------------------
-    pkgsWithVersions = pkgs // { inherit versions; };
+  pkgsWithVersions = pkgs // {
+    inherit versions;
+    mkGearmulator = pkgs.callPackage ./lib/mk-gearmulator.nix { };
+    mkDrumlabooh  = pkgs.callPackage ./lib/mk-drumlabooh.nix { };
+  };
 
-    # 1. АВТОМАТИЧЕСКОЕ ОБНАРУЖЕНИЕ ДЕРИВАЦИЙ (только файлы `pkg_*.nix`)
-    dirContents = builtins.readDir ./.;
+  dirContents = builtins.readDir ./.;
 
     pkgFileNames = builtins.attrNames (
       lib.filterAttrs (name: type:
