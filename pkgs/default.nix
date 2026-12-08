@@ -1,74 +1,125 @@
 # pkgs/default.nix
-final: prev:
 let
   versions = import ./versions.nix;
-  pkgs = final;
-  superfly = pkgs.callPackage ./pkg_superflydsp.nix { inherit versions; };                                                       # SuperflyDSP: один .nix-файл возвращает ТРИ плагина (lostSamplers, lostTapes, lostVinyls)
-in
-{
-  # Обёртка для JACK-приложений: подсовываем PipeWire-реализацию libjack ТОЛЬКО этому процессу
-  # Замена глобальному services.pipewire.jack.enable (заdeprecated в 26.11 из-за global impurity через LD_LIBRARY_PATH). Работает и при запуске из меню KDE
-  jackWrap = pkg: pkgs.symlinkJoin {
-    name = "${pkgs.lib.getName pkg}-pw-jack";
-    paths = [ pkg ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      for b in $out/bin/*; do
-        [ -f "$b" ] || continue
-        wrapProgram "$b" --prefix LD_LIBRARY_PATH : "${pkgs.pipewire.jack}/lib"
-      done
-    '';
+
+  # ================================================================
+  #  ЕДИНАЯ ФУНКЦИЯ СБОРКИ ПАКЕТОВ
+  #  Принимает инстанс pkgs (это может быть `final` из оверлея
+  #  или уже вычисленный `pkgs` из конфигурации системы)
+  # ================================================================
+  buildPackages = pkgs: let
+    # Для удобства и корректности обращаемся к lib через pkgs
+    lib = pkgs.lib;
+
+    # ----------------------------------------------------------------
+    # ВАЖНО: версии подмешиваем как AUTOARG, а не как явный аргумент.
+    # `pkgs.callPackage f { inherit versions; }` передаёт `versions`
+    # БЕЗУСЛОВНО — даже если в сигнатуре `f` его нет, что даёт ошибку
+    # «function called with unexpected argument 'versions'».
+    #
+    # `lib.callPackageWith` (в отличие от `callPackage`) подмешивает
+    # autoArgs через `intersectAttrs (functionArgs f) autoArgs`, поэтому
+    # `versions` получит только тот пакет, который его объявил.
+    # ----------------------------------------------------------------
+    pkgsWithVersions = pkgs // { inherit versions; };
+
+    # 1. АВТОМАТИЧЕСКОЕ ОБНАРУЖЕНИЕ ДЕРИВАЦИЙ (только файлы `pkg_*.nix`)
+    dirContents = builtins.readDir ./.;
+
+    pkgFileNames = builtins.attrNames (
+      lib.filterAttrs (name: type:
+        type == "regular" && builtins.match "pkg_.*\\.nix" name != null
+      ) dirContents
+    );
+
+    fileToPkgName = file:
+      builtins.head (builtins.match "pkg_(.*)\\.nix" file);
+
+    processPkgFile = acc: file: let
+      result = lib.callPackageWith pkgsWithVersions ./${file} { };
+    in
+      if lib.isDerivation result then
+        acc // { "${fileToPkgName file}" = result; }
+      else if builtins.isAttrs result then
+        acc // result
+      else
+        builtins.throw "pkgs/${file}: callPackage вернул не деривацию и не аттрибутный набор";
+
+    autoPkgs = builtins.foldl' processPkgFile { } pkgFileNames;
+
+    # 2. АВТОМАТИЧЕСКОЕ ОБНАРУЖЕНИЕ ОБЁРТОК (только файлы `wrap_*.nix`)
+    # Обёртки не попадают в `export` (nix-update их не увидит),
+    # но доступны в системе как lucerno-packages.<имя>.
+    wrapFileNames = builtins.attrNames (
+      lib.filterAttrs (name: type:
+        type == "regular" && builtins.match "wrap_.*\\.nix" name != null
+      ) dirContents
+    );
+
+    fileToWrapName = file:
+      builtins.head (builtins.match "wrap_(.*)\\.nix" file);
+
+    processWrapFile = acc: file: let
+      result = lib.callPackageWith pkgsWithVersions ./${file} { };
+    in
+      if lib.isDerivation result then
+        acc // { "${fileToWrapName file}" = result; }
+      else
+        builtins.throw "pkgs/${file}: wrap_* должен вернуть деривацию";
+
+    internalWrappers = builtins.foldl' processWrapFile { } wrapFileNames;
+
+    # 3. ПРОВЕРКА КОЛЛИЗИЙ ИМЁН
+    # Защита от ситуации, когда есть и pkg_qmmp.nix, и wrap_qmmp.nix.
+    # Если такое случится, сборка упадёт с понятной ошибкой, а не
+    # молча перезапишет пакет обёрткой и сломает nix-update.
+    collisions = builtins.filter
+      (n: builtins.hasAttr n autoPkgs)
+      (builtins.attrNames internalWrappers);
+
+    # 4. ХЕЛПЕРЫ (не экспортируются, не являются деривациями)
+    jackWrap = pkg: pkgs.symlinkJoin {
+      name = "${lib.getName pkg}-pw-jack";
+      paths = [ pkg ];
+      nativeBuildInputs = [ pkgs.makeWrapper ];
+      postBuild = ''
+        for b in $out/bin/*; do
+          [ -f "$b" ] || continue
+          wrapProgram "$b" --prefix LD_LIBRARY_PATH : "${pkgs.pipewire.jack}/lib"
+        done
+      '';
+    };
+
+  in {
+    inherit jackWrap;
+
+    # Если есть коллизии — падаем с ошибкой. Иначе собираем финальный аттрибут-сет.
+    lucerno-packages =
+      if collisions == [] then
+        autoPkgs // internalWrappers
+      else
+        builtins.throw "pkgs/: конфликт имён [${builtins.concatStringsSep ", " collisions}]: одновременно существуют pkg_<name>.nix и wrap_<name>.nix";
+
+    lucerno-internal = builtins.attrNames internalWrappers;
   };
 
-  lucerno-packages = {
-    # ====== Обёртки над пакетами nixpkgs ======
-    reaper = pkgs.callPackage ./wrap_reaper.nix {
-      inherit (pkgs) reaper;
-      cpupower = pkgs.linuxPackages_zen.cpupower;
-    };
-    teamspeak = pkgs.callPackage ./wrap_teamspeak.nix {
-      teamspeak6-client = pkgs.teamspeak6-client;
-      coreutils = pkgs.coreutils;
-    };
-    qmmp = pkgs.callPackage ./wrap_qmmp.nix { };
+in {
+  # ================================================================
+  #  БЛОК 1: ОВЕРЛЕЙ (для nixpkgs.overlays)
+  # ================================================================
+  overlay = final: prev: (buildPackages final);
 
-    # ====== ДЕРИВАЦИИ ======
-    kate-agent-rust = pkgs.callPackage ./pkg_kate-agent-rust.nix { };
-    # Плагины для музыки
-    air-g-plugins = pkgs.callPackage ./pkg_air-g-plugins.nix { inherit versions; };
-    amp-locker = pkgs.callPackage ./pkg_amp-locker.nix { inherit versions; };
-    drum-locker = pkgs.callPackage ./pkg_drum-locker.nix { inherit versions; };
-    drumlabooh = pkgs.callPackage ./pkg_drumlabooh.nix { };                                                                       # Автообновление через nix-update
-    drumlabooh-multi = pkgs.callPackage ./pkg_drumlabooh-multi.nix { };                                                           # Автообновление через nix-update
-    je8086 = pkgs.callPackage ./pkg_je8086.nix { };                                                                               # Автообновление через nix-update
-    lostSamplers = superfly.lostSamplers;
-    lostTapes    = superfly.lostTapes;
-    lostVinyls   = superfly.lostVinyls;
-    mtpdk = pkgs.callPackage ./pkg_mtpdk.nix { inherit versions; };
-    mulhacen-clap = pkgs.callPackage ./pkg_mulhacen.nix { inherit versions; };
-    music-pattern-generator = pkgs.callPackage ./pkg_music-pattern-generator.nix { };                                             # Автообновление через nix-update
-    numa-player = pkgs.callPackage ./pkg_numa-player.nix { inherit versions; };
-    orchestools = pkgs.callPackage ./pkg_orchestools.nix { inherit versions; };
-    ostirus = pkgs.callPackage ./pkg_ostirus.nix { };                                                                             # Автообновление через nix-update
-    ot-piano-s = pkgs.callPackage ./pkg_ot-piano-s.nix { inherit versions; };
-    pitchnet = pkgs.callPackage ./pkg_pitchnet.nix { };                                                                           # Автообновление через nix-update
-    relic-clap = pkgs.callPackage ./pkg_relic.nix { };
-    satordist2 = pkgs.callPackage ./pkg_satordist2.nix { };
-    sforzando = pkgs.callPackage ./pkg_sforzando.nix { inherit versions; };
-    shortcircuit-xt = pkgs.callPackage ./pkg_shortcircuit-xt.nix { };                                                             # Автообновление через nix-update
-    tal-vocoder-2 = pkgs.callPackage ./pkg_tal-vocoder-2.nix { inherit versions; };
-    tape-echo-2 = pkgs.callPackage ./pkg_tape-echo-2.nix { };                                                                     # Автообновление через nix-update
-    tdr-nova = pkgs.callPackage ./pkg_tdr-nova.nix { };
-    triplecheese = pkgs.callPackage ./pkg_triple-cheese.nix { };
+  # ================================================================
+  #  БЛОК 2: ЭКСПОРТ (для packages.x86_64-linux во flake.nix)
+  # ================================================================
+  export = pkgs: let
+    lib = pkgs.lib;
+    allPackages = pkgs.lucerno-packages;
 
-    # ====== Шрифты ======
-    apple-fonts-lite = pkgs.callPackage ./pkg_apple-fonts.nix { };
+    # Оставляем только деривации (исключаем функции типа `jackWrap`)
+    derivations = lib.filterAttrs (_: value: lib.isDerivation value) allPackages;
 
-    # ====== Noita save manager ======
-    noita-save-manager = pkgs.callPackage ./pkg_noita-save-manager.nix { };
-
-    # ====== Плагины для Krita ======
-    krita-ai-diffusion = pkgs.callPackage ./pkg_krita-ai-diffusion.nix { };
-    krita-vision-tools = pkgs.callPackage ./pkg_krita-vision-tools.nix { };
-  };
+    # Исключаем внутренние пакеты (обёртки) — список берётся из того же buildPackages
+    public = builtins.removeAttrs derivations pkgs.lucerno-internal;
+  in public;
 }

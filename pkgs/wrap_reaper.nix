@@ -33,12 +33,14 @@
 { symlinkJoin
 , writeShellApplication
 , reaper
-, cpupower
+, linuxPackages_zen
 , util-linux
 , coreutils
 }:
 
 let
+  cpupower = linuxPackages_zen.cpupower;
+
   reaper-wrapper = writeShellApplication {
     name = "reaper";
     runtimeInputs = [

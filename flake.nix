@@ -40,25 +40,18 @@
   # ========== Выходные данные (outputs) ==========
   outputs = inputs@{ self, nixpkgs, nixpkgs-unstable, home-manager, plasma-manager, ... }:                 # Функция, которая принимает все входы и возвращает результаты сборки
     let
-      pkgsUnstable = import nixpkgs-unstable {                                                             # Создать экземпляр нестабильного nixpkgs (для свежих пакетов)
-        localSystem = "x86_64-linux";                                                                      # Новый синтаксис с атрибутом localSystem вместо устаревшего `system`
-        config = {
-          allowUnfree = true;
-        };
+      # Импортируем модуль pkgs один раз
+      pkgsModule = import ./pkgs/default.nix;
+
+      pkgsUnstable = import nixpkgs-unstable {
+        localSystem = "x86_64-linux";
+        config = { allowUnfree = true; };
       };
 
-      # Единственный источник истины для оверлеев
-      allOverlays = [                                                                                      # Все оверлеи
-        (import ./pkgs/default.nix)                                                                        # Оверлей с моими пакетами (lucerno-packages), ничего не переопределяет
-      ];
+      # Используем только overlay из модуля
+      allOverlays = [ pkgsModule.overlay ];
 
-#       pkgsWithOverlay = import nixpkgs {                                                                   # Создать экземпляр nixpkgs со всеми оверлеями
-#         localSystem = "x86_64-linux";                                                                      # Здесь также используется localSystem
-#         config = { allowUnfree = true; };                                                                  # Разрешаить установку пакетов с несвободными лицензиями
-#         overlays = allOverlays;                                                                            # Единый список оверлеев (см. выше)
-#       };
-
-      myLib = import ./mylib.nix;                                                                          # Импорт моего файла библиотеки с общими переменными
+      myLib = import ./mylib.nix;
     in
     {
       nixosConfigurations.Lucerno-PC = nixpkgs.lib.nixosSystem {                                           # Системная конфигурация NixOS
@@ -79,8 +72,7 @@
       };
 
       # ========== Пакеты для nix-update и nix build ==========
-      packages.x86_64-linux = import ./pkgs/export.nix {
-        pkgs = self.nixosConfigurations.Lucerno-PC.pkgs;
-      };
+      # Вызов функции export, передавая ей вычисленный pkgs из конфигурации
+      packages.x86_64-linux = pkgsModule.export self.nixosConfigurations.Lucerno-PC.pkgs;
     };
 }
