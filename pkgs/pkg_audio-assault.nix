@@ -10,7 +10,7 @@
 # Standalone НЕ устанавливается у обоих: падает с SEGV в JUCE
 # (StandaloneFilterWindow) на Linux. VST3/LV2 в REAPER работают.
 #
-# Обновление версий — через versions.nix (update-aur-pkgs.sh, HTML-парсинг).
+# Обновление версий — через versions.nix (update-all-pkgs.sh, HTML-парсинг).
 # `nix-update` этих пакетов не касается, поэтому порядок в файле неважен.
 
 { lib

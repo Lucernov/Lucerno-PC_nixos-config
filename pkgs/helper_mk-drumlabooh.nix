@@ -1,4 +1,4 @@
-# pkgs/lib/mk-drumlabooh.nix
+# pkgs/mk-drumlabooh.nix
 #
 # Хелпер для Drumlabooh (single-channel + multi-channel). Один репозиторий,
 # одинаковые зависимости, отличаются именем архива.
