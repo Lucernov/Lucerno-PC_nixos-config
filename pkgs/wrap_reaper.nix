@@ -69,7 +69,7 @@ let
       /run/wrappers/bin/sudo ${cpupower}/bin/cpupower frequency-set -g performance >/dev/null 2>&1 || true
 
       # CPU 0-1 пропуск (IRQ + системный поток P-ядра 0)
-      # CPU 12-15 прпуск (E-ядра)
+      # CPU 12-15 пропуск (E-ядра)
       taskset -c 2-11 "$SELF_DIR/.reaper-unwrapped" "$@"
 
       # Governor восстановится через trap EXIT (cleanup)
