@@ -44,7 +44,7 @@
       pkgsModule = import ./pkgs/default.nix;
 
       pkgsUnstable = import nixpkgs-unstable {
-        system = "x86_64-linux";
+        localSystem = "x86_64-linux";
         config = { allowUnfree = true; };
       };
 
