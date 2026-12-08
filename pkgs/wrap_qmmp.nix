@@ -21,7 +21,7 @@
 }:
 
 symlinkJoin {
-  name = "qmmp-wrapped";
+  name = "qmmp";
   paths = [ qmmp ];
   nativeBuildInputs = [ makeWrapper ];
   postBuild = ''

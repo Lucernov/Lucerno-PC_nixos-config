@@ -8,7 +8,7 @@
 { symlinkJoin, teamspeak6-client, coreutils }:
 
 symlinkJoin {
-  name = "teamspeak6-client-wrapped";
+  name = "teamspeak";
   paths = [ teamspeak6-client ];
   nativeBuildInputs = [ coreutils ];
   postBuild = ''
