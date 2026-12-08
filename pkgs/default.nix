@@ -27,22 +27,52 @@ let
   fileToPkgName = file:
     builtins.head (builtins.match "pkg_(.*)\\.nix" file);
 
+  # Стандартные атрибуты деривации. Если lib.isDerivation почему-то
+  # вернул false для реальной деривации (разные версии nixpkgs проверяют
+  # разные признаки — .type vs .outPath/.drvPath), attrNames вернёт эти
+  # служебные ключи. Их нельзя путать с "именами пакетов" из attrset-
+  # возвращающих pkg_*.nix, иначе получим ложный конфликт ключей.
+  derivationAttrs = [
+    "override" "overrideDerivation" "overrideAttrs"
+    "outPath" "drvPath" "outputName" "outputs" "out"
+    "type" "meta" "passthru" "all"
+    "name" "pname" "version" "system" "builder" "args" "env"
+    "inputDerivation" "origBuilder" "origArgs"
+    "unsafeDiscardStringContext"
+  ];
+
   processPkgFile = acc: file: let
     result = lib.callPackageWith pkgsWithVersions ./${file} { };
-    # Ключи, которые этот файл добавит в acc. Для деривации — один ключ из
-    # имени файла, для attrset — все ключи из него.
+
+    # Надёжный детектор: у derivation всегда есть drvPath/outPath,
+    # у attrset-пакета — нет. lib.isDerivation оставляем как второй
+    # признак на случай экзотических обёрток.
+    isDeriv =
+      (result ? drvPath) ||
+      (result ? outPath) ||
+      (lib.isDerivation result);
+
+    # Ключи, которые этот файл добавит в acc.
+    # - derivation → один ключ из имени файла (имена файлов уникальны,
+    #   коллизия невозможна)
+    # - attrset → все ключи, КРОМЕ служебных атрибутов деривации
+    # - что-то третье → throw
     newKeys =
-      if lib.isDerivation result then [ (fileToPkgName file) ]
-      else if builtins.isAttrs result then builtins.attrNames result
-      else builtins.throw "pkgs/${file}: callPackage вернул не деривацию и не аттрибутный набор";
-    # Пересечение с уже накопленными ключами (защита от тихой перезаписи
-    # между pkg_audio-assault.nix и будущим pkg_amp-locker.nix и т.п.).
-    # wrap_* сюда не входит — для них есть отдельная проверка collisions.
+      if isDeriv then [ (fileToPkgName file) ]
+      else if builtins.isAttrs result then
+        builtins.filter (n: !builtins.elem n derivationAttrs)
+          (builtins.attrNames result)
+      else
+        builtins.throw "pkgs/${file}: callPackage вернул не деривацию и не аттрибутный набор";
+
+    # Пересечение с уже накопленными ключами — защита от тихой
+    # перезаписи (например, если появится и pkg_audio-assault.nix,
+    # и pkg_amp-locker.nix с ключом amp-locker).
     overlap = builtins.filter (n: builtins.hasAttr n acc) newKeys;
   in
     if overlap != [] then
       builtins.throw "pkgs/${file}: конфликт ключей [${builtins.concatStringsSep ", " overlap}] — уже определены в другом pkg_*.nix"
-    else if lib.isDerivation result then
+    else if isDeriv then
       acc // { "${fileToPkgName file}" = result; }
     else
       acc // result;
