@@ -98,7 +98,7 @@
     SystemMaxFileSize     = "100M";   # максимальный размер одного файла журнала
     RuntimeMaxUse         = "300M";   # то же для временных логов (/run/log/journal)
     RuntimeMaxFileSize    = "100M";   # размер одного файла для runtime-логов
-    SystemMaxRetentionSec = "7d";     # автоочистка по времени (7 дней)
+    MaxRetentionSec       = "7d";     # автоочистка по времени (7 дней)
   };
 
   # ========== Базовые настройки Nix ==========

@@ -19,6 +19,8 @@ echo "=== 3. АУДИО ==="
 pgrep -x pipewire >/dev/null && ok "pipewire" || fail "pipewire"
 pgrep -x wireplumber >/dev/null && ok "wireplumber" || fail "wireplumber"
 [[ -e /run/current-system/sw/bin/pw-jack ]] && ok "pw-jack доступен" || fail "pw-jack"
+# Проверка, что UPower запущен (для корректной работы WirePlumber)
+systemctl is-active --quiet upower && ok "UPower" || warn "UPower не запущен (не критично для звука)"
 
 echo "=== 4. СЕТЬ ==="
 ping -c1 -W2 github.com >/dev/null 2>&1 && ok "DNS + github.com" || fail "нет связи с github"
@@ -40,6 +42,38 @@ errs=$(sudo btrfs device stats / 2>/dev/null | awk '{sum+=$NF} END{print sum}')
 
 echo "=== 8. АГЕНИКС ==="
 [[ -f /run/agenix/github-token ]] && ok "секреты расшифрованы" || fail "agenix"
+
+echo "=== 9. ЛОГИ ЯДРА И СИСТЕМЫ (предупреждения) ==="
+# Проверяем наличие конкретных известных проблем
+if journalctl -b -p err | grep -q 'SystemMaxRetentionSec'; then
+  warn "journald: неверный ключ SystemMaxRetentionSec (замените на MaxRetentionSec)"
+else
+  ok "journald: конфигурация корректна"
+fi
+
+if journalctl -b -p err | grep -q 'sched_base_slice_ns'; then
+  warn "sysctl: sched_base_slice_ns не существует в этом ядре (удалите из sysctl)"
+else
+  ok "sysctl: параметры ядра записаны без ошибок"
+fi
+
+if journalctl -b -p err | grep -q 'unsafe path transition.*SocialStream'; then
+  warn "tmpfiles: небезопасный путь ~/.config/SocialStream (проверьте, что это не симлинк на /)"
+else
+  ok "tmpfiles: путей с небезопасными переходами не найдено"
+fi
+
+if journalctl -b -p err | grep -q 'another mDNS stack'; then
+  warn "avahi: дублирующий mDNS-стек (отключите MulticastDNS в systemd-resolved)"
+else
+  ok "avahi: конфликтов mDNS не обнаружено"
+fi
+
+if journalctl -b -p err | grep -q 'Failed to get percentage from UPower'; then
+  warn "wireplumber: UPower не запущен (можно включить services.upower.enable)"
+else
+  ok "wireplumber: UPower доступен"
+fi
 
 echo ""
 echo "Готово. Если есть ✗ — разбираем по одному."

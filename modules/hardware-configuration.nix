@@ -214,7 +214,6 @@ in
 
     kernel.sysctl = {                                                       # Тонкая настройка ядра (sysctl)
       "kernel.sched_autogroup_enabled" = 0;                                 # Отключить автогруппировку процессов (автоматическое объединение задач в группы)
-      "kernel.sched_base_slice_ns" = 2000000;                               # Базовая длительность кванта времени для планировщика (2 мс) – влияет на отзывчивость
       "vm.swappiness" = 100;                                                # При zram (priority 100) высокое значение (100) позволяет ядру активно вытеснять холодные анонимные страницы в сжатый zram
       "vm.vfs_cache_pressure" = 50;                                         # Давление на кэш VFS (50 – уменьшает вытеснение inode/dentry из памяти, повышает производительность)
       "vm.dirty_bytes" = 536870912;                                         # Максимальное количество грязных данных (кэш записи) в байтах (512 MiB)
@@ -262,6 +261,7 @@ in
 
   # ========== Services (общий блок) ==========
   services = {
+    upower.enable = true;                                                   # Включить UPower (нужно для WirePlumber, чтобы показывать заряд Bluetooth-наушников)
     udev.extraRules = ''
       # Все SSD и NVMe (kyber – планировщик, оптимизированный для NVMe/SSD с низкой задержкой и высокой пропускной способностью)
       ACTION=="add|change", KERNEL!="zram*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="kyber"

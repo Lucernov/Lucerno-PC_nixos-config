@@ -11,6 +11,8 @@
     "d /mnt/archiv/FTP/ 0775 ${myLib.userName} ${myLib.userName} - -"
   ];
 
+
+
   services = {
     # ========== Samba (SMB) ==========
     samba = {
@@ -59,6 +61,14 @@
         disable-user-service-publishing = false;                  # Публиковать пользовательские .service файлы
         publish-addresses = true;                                 # побочный эффект userServices = true (анонс IP-адресов)
       };
+    };
+
+    resolved = {
+      enable = true;
+      extraConfig = ''
+        MulticastDNS=no
+        LLMNR=no
+      '';
     };
   };
 }
