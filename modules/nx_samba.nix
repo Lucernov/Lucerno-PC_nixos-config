@@ -65,10 +65,10 @@
 
     resolved = {
       enable = true;
-      extraConfig = ''
-        MulticastDNS=no
-        LLMNR=no
-      '';
+      settings.Resolve = {
+        MulticastDNS = "no";
+        LLMNR = "no";
+      };
     };
   };
 }
