@@ -7,8 +7,8 @@
   # падал с ошибкой SEGV. Портал KDE полностью покрывает все нужды (диалоги выбора файлов и т.д.)
   xdg.portal = {
     enable = true;
-    extraPortals = with pkgs; [
-      xdg-desktop-portal-kde
+    extraPortals = [
+      pkgs.kdePackages.xdg-desktop-portal-kde
     ];
     config = {
       # Для Plasma используем только KDE
