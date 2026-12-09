@@ -1,6 +1,23 @@
+# modules/nx_configuration-kde_plasma.nix
 { pkgs, myLib, ... }:
 
 {
+  # ========== Портал XDG (Решение проблемы с падением xdg-desktop-portal-gtk) ==========
+  # Оставляем ТОЛЬКО портал KDE. Убираем xdg-desktop-portal-gtk, так как он
+  # падал с ошибкой SEGV. Портал KDE полностью покрывает все нужды (диалоги выбора файлов и т.д.)
+  xdg.portal = {
+    enable = true;
+    extraPortals = with pkgs; [
+      xdg-desktop-portal-kde
+    ];
+    config = {
+      # Для Plasma используем только KDE
+      plasma.default = [ "kde" ];
+      # Для всего остального тоже только KDE (чтобы система не пыталась вызвать GTK)
+      common.default = [ "kde" ];
+    };
+  };
+
   # ========== Настройки дисплейного менеджера и рабочего стола ==========
   services = {
     displayManager = {                                              # Настройка дисплейного менеджера SDDM
