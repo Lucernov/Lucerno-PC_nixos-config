@@ -4,9 +4,9 @@
 let
   configDir = myLib.configDirName;
 
-  # Публичный постквантовый age-ключ (единый источник — secrets/keys.nix)
-  # Экспортируется в .zshenv как $PQ_KEY — доступен во всех zsh (интерактив, скрипты, nix-shell -c). Используется для ручного шифрования секретов
-  pqKey = (import ../secrets/keys.nix).admin;
+  # Публичный постквантовый age-ключ (единый источник — secrets/secrets.nix)
+  # Экспортируется в .zshenv как $PQ_KEY...
+  pqKey = (import ../secrets/secrets.nix)._admin;
 
   # Получить алиасы из модуля aliases.nix (они определены как programs.zsh.shellAliases)
   aliases = config.programs.zsh.shellAliases or {};

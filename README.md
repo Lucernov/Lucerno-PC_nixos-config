@@ -4,8 +4,8 @@
 
 ## ✨ Особенности конфигурации
 
-*   **ОС**: NixOS (ветка 26.05), ядро `linuxPackages_zen`
-*   **Рабочий стол**: KDE Plasma 6 (Wayland)
+*   **ОС**: NixOS, ядро `linuxPackages_zen`
+*   **Рабочий стол**: KDE Plasma (Wayland)
 *   **Аудио-стек**: PipeWire, REAPER
 *   **Железо**: В некоторых местах оптимизировано под NVIDIA
 
