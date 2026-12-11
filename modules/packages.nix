@@ -21,11 +21,6 @@
     nano.enable = true;                                           # Устанавливает Nano (простой текстовый редактор)
     htop.enable = true;                                           # Устанавливает htop (монитор процессов)
     amnezia-vpn.enable = true;                                    # Включить сервис AmneziaVPN
-#     amnezia-vpn = {                                               # Включает сервис AmneziaVPN (VPN-клиент)
-#       enable = true;
-#       package = pkgs-unstable.amnezia-vpn;                        # из нестабильного канала (в стабильном 26.05 сломана иконка в трее)
-#     };
-
     virt-manager.enable = true;                                   # Включает Virtual Machine Manager (графический интерфейс для управления QEMU/KVM через libvirt)
     appimage = {
       enable = true;                                              # Включает поддержку запуска AppImage-файлов
@@ -39,7 +34,8 @@
       enable = true;                                              # Включает поддержку Steam
       remotePlay.openFirewall = true;                             # Открывает порты в фаерволе для Steam Remote Play (трансляция игры на другие устройства)
       dedicatedServer.openFirewall = true;                        # Открывает порты для выделенных серверов игр (DST)
-      extraCompatPackages = [ pkgs-unstable.proton-ge-bin ];      # Устанавливает Proton-GE
+      extraCompatPackages = [ pkgs.proton-ge-bin ];               # Устанавливает Proton-GE
+#     extraCompatPackages = [ pkgs-unstable.proton-ge-bin ];      # Устанавливает Proton-GE
     };
     obs-studio = {
       enable = true;                                              # Включает поддержку OBS
