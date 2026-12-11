@@ -279,6 +279,9 @@ in
 
       # Hotone Ampero II Stomp — USB-проброс в QEMU/KVM для прошивки через Windows-утилиту в виртуалке
       SUBSYSTEM=="usb", ATTRS{idVendor}=="84ef", MODE="0660", GROUP="libvirtd"
+
+      # Доступ к RAPL для группы powercap (btop, powertop)
+      SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", MODE="0640", GROUP="powercap"
     '';
 
     usbmuxd = {                                                             # usbmuxd (USB Multiplexing Daemon) — демон, который обеспечивает связь с iPhone/iPad по USB
