@@ -39,9 +39,6 @@ in
     (myLib.mkDir "${home}/.config/autostart")
     "d ${home}/${configDir}/secrets 0750 ${myLib.userName} ${myLib.userName} -"
 
-    # ---------- Права на энергопотребление CPU ----------
-    "z /sys/class/powercap/intel-rapl:*/energy_uj 0640 root powercap -"
-
     # ---------- Симлинки конфигов ----------
     # Папка KDE содержит конфиги (kunifiedpush, qrca, UserFeedback), которые не управляются plasma-manager
     (myLib.mkLink "${home}/.config/KDE" "${home}/${configDir}/dotfiles/config/KDE")
