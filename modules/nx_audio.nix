@@ -89,8 +89,7 @@ in
   };
 
   # u-he TripleCheese — writeable-раскладка в домашние папки
-  # Логика установки живёт в pkg_Triple-Cheese.nix (passthru.installScript)
-  # Модуль только дёргает скрипт с параметрами: src, home, user
+  # Логика установки живёт в pkg_Triple-Cheese.nix (passthru.installScript) Модуль только дёргает скрипт с параметрами: src, home, user
   system.activationScripts.triplecheese = {
     text = ''
       ${pkgs.lucerno-packages.triplecheese.installScript} \

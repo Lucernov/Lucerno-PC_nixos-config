@@ -142,16 +142,10 @@ let
   '';
 in
 {
-  # ========== Отключаем Stylix для Qt в Home Manager ==========
-  stylix.targets.qt.enable = lib.mkForce false;
+  stylix.targets.qt.enable = lib.mkForce false;   # Отключить Stylix для Qt в Home Manager
+  gtk.enable = lib.mkForce false;                 # Полностью отключить встроенный модуль GTK, чтобы обойти баг с распаковкой архива темы
 
-  # =========================================================
-  # GTK (Firefox, Telegram и др.) - РУЧНАЯ НАСТРОЙКА
-  # =========================================================
-  # Полностью отключаем встроенный модуль GTK, чтобы обойти баг с распаковкой архива темы
-  gtk.enable = lib.mkForce false;
-
-  # Вручную создаем файл конфигурации для GTK2
+  # Файл конфигурации для GTK2
   home.file.".gtkrc-2.0" = {
     force = true;
     text = ''
@@ -161,7 +155,7 @@ in
       gtk-application-prefer-dark-theme=1
     '';
   };
-  # Вручную создаем файлы settings.ini для GTK3 и GTK4
+  # Файлы settings.ini для GTK3 и GTK4
   home.file.".config/gtk-3.0/settings.ini" = {
     force = true;
     text = ''
@@ -183,11 +177,11 @@ in
     '';
   };
 
-  # Создаем симлинк на папку темы, чтобы GTK-приложения могли её найти
+  # Симлинк на папку темы, чтобы GTK-приложения могли её найти
   home.file.".local/share/themes/Catppuccin-Mocha-Standard-Blue-Dark".source =
     "${pkgs.catppuccin-gtk.override { variant = "mocha"; accents = [ "blue" ]; size = "standard"; }}/share/themes/Catppuccin-Mocha-Standard-Blue-Dark";
 
-  # Принудительно задаем значения в dconf (для fastfetch и GTK-приложений)
+  # Принудительные значения в dconf (для fastfetch и GTK-приложений)
   dconf.settings = {
     "org/gnome/desktop/interface" = {
       font-name = lib.mkForce "SF Pro 12";
@@ -203,50 +197,52 @@ in
   # QT (KDE PLASMA) - РАБОТАЕТ ЧЕРЕЗ PLASMA-MANAGER
   # =========================================================
   programs.plasma = {
-    enable = true;
+    enable = true;                                                          # Активировать plasma-manager
 
     workspace = {
-      colorScheme = "CatppuccinMocha";
-      iconTheme = "Gradient-Dark-Icons";
-      wallpaper = myLib.wallpaperPath;
+      colorScheme = "CatppuccinMocha";                                      # Цветовая схема Qt/KDE (имя файла .colors из share/color-schemes/)
+      iconTheme = "Gradient-Dark-Icons";                                    # Тема иконок (имя директории из share/icons/)
+      wallpaper = myLib.wallpaperPath;                                      # Путь к файлу обоев. myLib.wallpaperPath plasma-manager запишет путь в plasma-org.kde.plasma.desktop-appletsrc
       windowDecorations = {
-        library = "org.kde.breeze";
-        theme = "Breeze";
+        library = "org.kde.breeze";                                         # Библиотека движка декораций окон (KWin decoration plugin). "org.kde.breeze" — стандартный движок Breeze из kwin-plugins
+        theme = "Breeze";                                                   # Конкретная тема внутри движка (имя из share/kwin/decorations/). Для Breeze обычно совпадает с именем движка
       };
     };
 
+    # ========== ШРИФТЫ ==========
     fonts = {
       general = {
-        family = "SF Pro";
-        pointSize = 12;
+        family = "SF Pro";                                                  # Шрифт интерфейса KDE (меню, заголовки, диалоги). SF Pro — шрифт Apple
+        pointSize = 12;                                                     # Размер в пунктах (pt), НЕ в пикселях. 12pt ≈ 16px при 96 DPI. На HiDPI-мониторах KDE сам масштабирует через Qt-Scaling / Xft.dpi
       };
       fixedWidth = {
-        family = "JetBrains Mono";
-        pointSize = 12;
+        family = "JetBrains Mono";                                          # Моноширинный шрифт для терминалов (Kitty), редакторов, IDE. Должен быть в fonts.packages (обычно pkgs.jetbrains-mono)
+        pointSize = 12;                                                     # Размер в пунктах — согласован с general, чтобы текст в терминале и в GUI выглядел одинаково по высоте строки
       };
     };
 
+
     # ========== НАСТРОЙКА КЛАВИАТУРЫ ==========
-    input.keyboard = {
+    input.keyboard = {                                                        # Настройка раскладок и переключения языка в KDE Plasma
       layouts = [
-        { layout = "us"; }
-        { layout = "ru"; }
+        { layout = "us"; }                                                    # Английская раскладка (по умолчанию первая — активируется при загрузке)
+        { layout = "ru"; }                                                    # Русская раскладка. Можно добавить варианты { layout = "ru"; variant = "phonetic"; } для фонетической русской
       ];
       options = [
-        "grp:ctrl_shift_toggle"
-        "grp_led:scroll"
+        "grp:ctrl_shift_toggle"                                               # Переключение раскладки по Ctrl+Shift Альтернативы: "grp:caps_toggle" — Caps Lock (удобно для слепой печати)
+        "grp_led:scroll"                                                      # Индикация раскладки через Scroll Lock LED Альтернативы: "grp_led:caps" (Caps Lock LED), "grp_led:num" (Num Lock LED)
       ];
     };
 
     # ========== ЭФФЕКТЫ KWIN И ВИРТУАЛЬНЫЕ СТОЛЫ ==========
-    kwin = {
+    kwin = {                                                                  # KWin — композитор и оконный менеджер
       virtualDesktops = {
-        number = 2;
-        rows = 2;
+        number = 2;                                                           # Количество виртуальных рабочих столов
+        rows = 2;                                                             # Количество рядов в сетке рабочих столов. При number=2 и rows=2 получается сетка 2x1 (два стола в ряд)
       };
       effects = {
-        blur.enable = true;
-        translucency.enable = true;
+        blur.enable = true;                                                   # Размытие фона за полупрозрачными окнами и панелями. Работает только если включён translucency (прозрачность)
+        translucency.enable = true;                                           # Разрешить окнам и панелям быть полупрозрачными. Без этого blur не работает, а окна всегда непрозрачные
       };
     };
 

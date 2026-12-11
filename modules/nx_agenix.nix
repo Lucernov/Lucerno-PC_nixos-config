@@ -94,50 +94,43 @@
 
 {
   age = {
-    # Приватный PQ-ключ для расшифровки (локально, не в git).
-    # Создан через: age-keygen -pq -o ~/.config/agenix/keys-pq.txt
-    identityPaths = [ "/home/${myLib.userName}/.config/agenix/keys-pq.txt" ];
+    identityPaths = [ "/home/${myLib.userName}/.config/agenix/keys-pq.txt" ];    # Приватный PQ-ключ для расшифровки (локально, не в git). Создан через: age-keygen -pq -o ~/.config/agenix/keys-pq.txt
 
     secrets = {
-      # Пароль от Wi-Fi (используется в nx_network.nix)
-      "wifi-password" = {
+      "wifi-password" = {                              # Пароль от Wi-Fi (используется в nx_network.nix)
         file  = ../secrets/wifi-password.age;
         owner = "root";
         group = "root";
         mode  = "0400";
       };
 
-      # GitHub-токен (используется в nx_git.nix → nix.conf)
-      "github-token" = {
+      "github-token" = {                               # GitHub-токен (используется в nx_git.nix → nix.conf)
         file  = ../secrets/github-token.age;
         owner = myLib.userName;
         mode  = "0400";
       };
 
-      # Git credentials (используется в nx_git.nix → ~/.git-credentials)
-      "git-credentials" = {
+      "git-credentials" = {                            # Git credentials (используется в nx_git.nix → ~/.git-credentials)
         file  = ../secrets/git-credentials.age;
         owner = myLib.userName;
         mode  = "0400";
       };
 
-      # Хеш пароля пользователя (используется в default.nix → hashedPasswordFile)
-      "lucerno-password.hash" = {
+      "lucerno-password.hash" = {                      # Хеш пароля пользователя (используется в default.nix → hashedPasswordFile)
         file  = ../secrets/lucerno-password.hash.age;
         owner = "root";
         group = "root";
         mode  = "0400";
       };
 
-      # Конфиг rclone (используется в nx_rclone.nix)
-      "rclone-conf" = {
+
+      "rclone-conf" = {                                # Конфиг rclone (используется в nx_rclone.nix)
         file  = ../secrets/rclone-conf.age;
         owner = myLib.userName;
         mode  = "0400";
       };
 
-      # Конфиг AmneziaVPN (используется в hi_links.nix и kde plasma)
-      "amneziavpn-conf" = {
+      "amneziavpn-conf" = {                            # Конфиг AmneziaVPN (используется в hi_links.nix и kde plasma)
         file  = ../secrets/amneziavpn-conf.age;
         owner = myLib.userName;
         mode  = "0400";
