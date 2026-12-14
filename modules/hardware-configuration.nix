@@ -141,6 +141,10 @@ in
       linux-firmware                                                        # Wi-Fi AX210, Bluetooth, Ethernet Realtek, базовая инициализация GPU
       sof-firmware                                                          # Звук (Sound Open Firmware для чипов на материнской плате)
     ];
+    block.scheduler = {                                                     # ========== ПЛАНИРОВЩИКИ ВВОДА-ВЫВОДА ==========
+      "nvme[0-9]n[0-9]" = "none";                                           # Игровой NVMe — максимальная пропускная способность
+      "sd[a-z]" = "mq-deadline";                                            # Системный SSD и HDD — низкая задержка
+    };
     bluetooth = {
       enable = true;                                                        # Включить поддержку Bluetooth
       powerOnBoot = true;                                                   # Включить Bluetooth-адаптер при загрузке
@@ -176,7 +180,7 @@ in
     #system.nixos-init.enable = true;                                       # Альтернативная система инициализации (пока не используется)
 
     kernelModules = [                                                       # Модули на основном этапе
-      "ntsync"                                                              # Модуль для улучшения синхронизации в Wine/Proton (игры)
+#     "ntsync"                                                              # Модуль для улучшения синхронизации в Wine/Proton (игры) # Встроен в ядро с версии 6.14, явная загрузка не требуется
       "nvidia_uvm"                                                          # Unified Virtual Memory для NVIDIA (CUDA, OpenCL, AI) НЕ УБИРАТЬ. Автоподгрузка иногда может лагать
       "intel_rapl_msr"                                                      # Модуль для чтения энергопотребления процессора (RAPL). Нужен для btop, powertop и других утилит
       "kvm-intel"                                                           # Модуль аппаратной виртуализации KVM для процессоров Intel
@@ -204,7 +208,7 @@ in
       "usbcore.autosuspend=-1"                                              # Отключить автоматическую приостановку USB-устройств
       "clocksource=tsc"                                                     # Использовать TSC (Time Stamp Counter) как источник времени
       "tsc=reliable"                                                        # Считать TSC надёжным (не сбрасывается при состояниях сна)
-      "irqaffinity=0"                                                       # Перенаправить все аппаратные прерывания на ядро 0
+      "irqaffinity=0-3"                                                     # Перенаправить все аппаратные прерывания на CPU0 и CPU1 (P-ядра)
       "nowatchdog"                                                          # Отключить сторожевые таймеры (watchdog)
       "rd.systemd.show_status=auto"                                         # Управляет выводом статуса systemd в initrd: показывает только ошибки и важные события. Значение auto — systemd сам решает, когда показывать статус
       "rd.udev.log_priority=3"                                              # Устанавливает уровень логирования для udev в initrd (3 = ошибки). Уменьшает шум от udev
@@ -259,14 +263,12 @@ in
   services = {
     upower.enable = true;                                                   # Включить UPower (нужно для WirePlumber, чтобы показывать заряд Bluetooth-наушников)
     udev.extraRules = ''
-      # Все SSD и NVMe (kyber – планировщик, оптимизированный для NVMe/SSD с низкой задержкой и высокой пропускной способностью)
-      ACTION=="add|change", KERNEL!="zram*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="kyber"
-      # Все HDD (mq-deadline – планировщик, разработанный для HDD, обеспечивает минимальную задержку операций)
-      ACTION=="add|change", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="mq-deadline"
-      # NVMe диск для игр (специфические настройки read-ahead)
-      ACTION=="add|change", KERNEL=="nvme[0-9]n[0-9]", ATTR{bdi/read_ahead_kb}="512"
-      # HDD — увеличенный read-ahead для повышения производительности при чтении больших файлов
-      ACTION=="add|change", ATTR{queue/rotational}=="1", ATTR{bdi/read_ahead_kb}="1024"
+      # --- Read-Ahead ---
+      # Использовать RUN+= для записи в актуальный путь /sys/class/bdi/, так как ATTR{bdi/...} может не срабатывать при "change"
+      # Игровой NVMe: 512 KB — быстрая загрузка уровней и текстур
+      ACTION=="add|change", KERNEL=="nvme[0-9]n[0-9]", RUN+="/bin/sh -c 'echo 512 > /sys/class/bdi/%M:%m/read_ahead_kb'"
+      # HDD (музыка, архивы): 1024 KB — большие последовательные чтения
+      ACTION=="add|change", ATTR{queue/rotational}=="1", RUN+="/bin/sh -c 'echo 1024 > /sys/class/bdi/%M:%m/read_ahead_kb'"
 
       # --- Устройства реального времени для аудио ---
       KERNEL=="rtc0", GROUP="audio"

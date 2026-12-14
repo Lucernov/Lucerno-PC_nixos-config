@@ -65,7 +65,7 @@ let
 
       # CPU 0-1 пропуск (IRQ + системный поток P-ядра 0)
       # CPU 12-15 пропуск (E-ядра)
-      taskset -c 2-11 "$SELF_DIR/.reaper-unwrapped" "$@"
+      taskset -c 4-11 "$SELF_DIR/.reaper-unwrapped" "$@"
     '';
   };
 in
