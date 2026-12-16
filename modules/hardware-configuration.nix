@@ -199,6 +199,7 @@ in
     '';
 
     kernelParams = [                                                        # Параметры, передаваемые ядру при загрузке (через командную строку)
+      "irqaffinity=0-3"                                                     # Перенаправить все аппаратные прерывания на CPU0 и CPU1 (P-ядра)
       "initcall_blacklist=simpledrm_platform_driver_init"                   # Запретить загрузку simpledrm (убирает конфликт с simpledrm для работы TTY)
       "fbcon=font:TER16x32"                                                 # Установить шрифт консоли: TER16x32 (высокое разрешение, 16x32 пикселя)
       "quiet"                                                               # Убрать сообщения консоли на стадии загрузки
@@ -208,7 +209,6 @@ in
       "usbcore.autosuspend=-1"                                              # Отключить автоматическую приостановку USB-устройств
       "clocksource=tsc"                                                     # Использовать TSC (Time Stamp Counter) как источник времени
       "tsc=reliable"                                                        # Считать TSC надёжным (не сбрасывается при состояниях сна)
-      "irqaffinity=0-3"                                                     # Перенаправить все аппаратные прерывания на CPU0 и CPU1 (P-ядра)
       "nowatchdog"                                                          # Отключить сторожевые таймеры (watchdog)
       "rd.systemd.show_status=auto"                                         # Управляет выводом статуса systemd в initrd: показывает только ошибки и важные события. Значение auto — systemd сам решает, когда показывать статус
       "rd.udev.log_priority=3"                                              # Устанавливает уровень логирования для udev в initrd (3 = ошибки). Уменьшает шум от udev
@@ -254,14 +254,20 @@ in
       ];
     };
 
-    consoleLogLevel = 3;                                                    # Установить минимальный уровень важности сообщений ядра, выводимых на консоль. Будут показаны только ошибки и критические сообщения (уровень KERN_ERR и выше)
+    consoleLogLevel = 3;                                                    # Установить минимальный уровень важности сообщений ядра, выводимых на консоль. Будут показаны только ошибки и критические сообщения
     plymouth.enable = true;                                                 # Включить Plymouth — графическую заставку при загрузке (логотип вместо текстового вывода ядра). Требует kernelParams "quiet" и "splash"
     tmp.cleanOnBoot = true;                                                 # Автоматически очищать каталог /tmp при каждой загрузке системы. Повышает безопасность (удаляет временные файлы, созданные другими пользователями)
   };
 
   # ========== Services (общий блок) ==========
   services = {
+    xserver.videoDrivers = [ "nvidia" ];                                    # Использовать проприетарный драйвер NVIDIA (NVIDIA RTX 3070)
+    fwupd.enable = true;                                                    # Включить демон fwupd для автоматического обновления прошивок устройств (UEFI, USB, диски и др.)
     upower.enable = true;                                                   # Включить UPower (нужно для WirePlumber, чтобы показывать заряд Bluetooth-наушников)
+    usbmuxd = {                                                             # usbmuxd (USB Multiplexing Daemon) — демон, который обеспечивает связь с iPhone/iPad по USB
+      enable = true;                                                        # Включить
+      package = pkgs.usbmuxd2;                                              # Использовать альтернативную реализацию usbmuxd2 (лучше совместима с новыми версиями iOS, чем стандартный usbmuxd)
+    };
     udev.extraRules = ''
       # --- Read-Ahead ---
       # Использовать RUN+= для записи в актуальный путь /sys/class/bdi/, так как ATTR{bdi/...} может не срабатывать при "change"
@@ -283,15 +289,8 @@ in
       SUBSYSTEM=="usb", ATTRS{idVendor}=="84ef", MODE="0660", GROUP="libvirtd"
 
       # Доступ к RAPL для группы powercap (btop, powertop)
-      SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", MODE="0640", GROUP="powercap"
+      SUBSYSTEM=="powercap", ACTION=="add|change", RUN+="/bin/sh -c 'test -e /sys%p/energy_uj && chgrp powercap /sys%p/energy_uj && chmod 0640 /sys%p/energy_uj'"
     '';
-
-    usbmuxd = {                                                             # usbmuxd (USB Multiplexing Daemon) — демон, который обеспечивает связь с iPhone/iPad по USB
-      enable = true;                                                        # Включить
-      package = pkgs.usbmuxd2;                                              # Использовать альтернативную реализацию usbmuxd2 (лучше совместима с новыми версиями iOS, чем стандартный usbmuxd)
-    };
-    fwupd.enable = true;                                                    # Включить демон fwupd для автоматического обновления прошивок устройств (UEFI, USB, диски и др.)
-    xserver.videoDrivers = [ "nvidia" ];                                    # Использовать проприетарный драйвер NVIDIA (NVIDIA RTX 3070)
   };
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";                      # Архитектура системы (x86_64). mkDefault позволяет переопределить извне, если потребуется
