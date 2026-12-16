@@ -20,7 +20,17 @@ esac; done
 NEED=()
 for t in jq unzip tar xz zstd file patchelf; do command -v "$t" >/dev/null || NEED+=("nixpkgs#$t"); done
 command -v dpkg-deb >/dev/null || NEED+=("nixpkgs#dpkg")
-if (( DLOPEN )); then command -v strings >/dev/null || NEED+=("nixpkgs#binutils"); fi
+
+# [FIX] readelf — fallback в needed() (см. функцию ниже). Раньше binutils
+# подтягивался только при --dlopen (для strings), и если patchelf по какой-то
+# причине не читал ELF, то readelf в PATH отсутствовал → needed() возвращал
+# пусто → пакет проходил проверку NEEDED как «чистый» (ложноположительный).
+# Теперь readelf нужен всегда. binutils также даёт strings для --dlopen.
+NEED_BINUTILS=0
+command -v readelf >/dev/null || NEED_BINUTILS=1
+(( DLOPEN )) && { command -v strings >/dev/null || NEED_BINUTILS=1; }
+(( NEED_BINUTILS )) && NEED+=("nixpkgs#binutils")
+
 (( ${#NEED[@]} == 0 )) || exec nix shell "${NEED[@]}" --command bash "$0" "$@"
 
 # ELF чужих архитектур autoPatchelfHook пропускает — и мы тоже
@@ -103,7 +113,9 @@ for p in "${PKGS[@]}"; do
   attr=".#packages.$SYSTEM.$p"
   json=$(nix derivation show "$attr" 2>/dev/null) || json=""
   [[ -n "$json" ]] || { echo "⏭  $p — нет деривации (не mkDerivation?)"; SKIP=$((SKIP+1)); continue; }
-  envget() { printf '%s' "$json" | jq -r --arg k "$1" '.derivations|to_entries[0].value.env[$k] // empty'; }
+  # envget замыкается на $json из текущей итерации, поэтому определён внутри
+  # цикла. Выносить наружу без передачи $json параметром нельзя.
+  envget() { printf '%s' "$json" | jq -r --arg k "$1" '.derivations|to_entries[0].value.env[$1] // empty'; }
 
   ip=$(envget installPhase); up=$(envget unpackPhase)
   src=$(envget src); [[ -n "$src" ]] || src=$(envget srcs)

@@ -6,6 +6,8 @@ fail() { echo -e "  ${RED}✗${NC} $1"; }
 warn() { echo -e "  ${YELLOW}⚠${NC} $1"; }
 
 echo "=== 1. СИСТЕМА ==="
+# is-system-running вернёт "degraded" при failed-юнитах → оба ✗ ниже
+# сработают одновременно. Это ожидаемо (двойной индикатор одной проблемы).
 [[ "$(systemctl is-system-running)" == "running" ]] && ok "systemd running" || fail "systemd: $(systemctl is-system-running)"
 failed=$(systemctl --failed --no-legend | wc -l)
 [[ $failed -eq 0 ]] && ok "нет failed-юнитов" || fail "failed: $failed"
@@ -37,8 +39,15 @@ systemctl --user is-active --quiet ollama && ok "ollama" || warn "ollama (не �
 systemctl --user is-active --quiet comfyui && ok "comfyui" || warn "comfyui (не автозапускается)"
 
 echo "=== 7. BTRFS ==="
-errs=$(sudo btrfs device stats / 2>/dev/null | awk '{sum+=$NF} END{print sum}')
-[[ "$errs" == "0" ]] && ok "btrfs без ошибок" || warn "btrfs errors: $errs"
+# [FIX] Раньше: `sudo btrfs | awk` без -n (мог зависнуть на пароле в /dev/tty,
+# 2>/dev/null это не скрывает) и без проверки exit-code (awk на пустом вводе
+# печатает 0 → ложное «✓ без ошибок» при провале sudo).
+if btrfs_out=$(sudo -n btrfs device stats / 2>/dev/null); then
+  errs=$(printf '%s\n' "$btrfs_out" | awk '{sum+=$NF} END{print sum+0}')
+  [[ "$errs" == "0" ]] && ok "btrfs без ошибок" || warn "btrfs errors: $errs"
+else
+  warn "btrfs: нет доступа (нужен passwordless sudo для btrfs)"
+fi
 
 echo "=== 8. АГЕНИКС ==="
 [[ -f /run/agenix/github-token ]] && ok "секреты расшифрованы" || fail "agenix"

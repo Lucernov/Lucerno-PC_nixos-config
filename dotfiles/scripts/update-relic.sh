@@ -77,9 +77,12 @@ fi
 # ============ Trap ============
 cleanup() {
   local code=$?
-  if [[ $code -eq 0 && $DRY_RUN -eq 0 ]]; then
+  # [FIX] Раньше при --dry-run (код 0, DRY_RUN=1) не срабатывала ни одна
+  # ветка → /tmp/relic-stage оставался. Копился мусор. Теперь: успех
+  # (любой, включая dry-run) → чистим; ошибка → оставляем для отладки.
+  if [[ $code -eq 0 ]]; then
     rm -rf "$STAGE_DIR"
-  elif [[ $code -ne 0 ]]; then
+  else
     echo "⚠️  Стейджинг сохранён для отладки: $STAGE_DIR" >&2
   fi
 }

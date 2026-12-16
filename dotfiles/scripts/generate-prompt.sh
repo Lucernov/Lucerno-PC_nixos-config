@@ -73,8 +73,12 @@ done
 echo "" >> "$OUTPUT_FILE"
 echo "" >> "$OUTPUT_FILE"
 
-# Удаляем лишние пустые строки в конце файла
-sed -i '/^$/N;/^\n$/D' "$OUTPUT_FILE"
+# [УЛУЧШЕНИЕ] sed -i.bak: если sed упадёт на середине, .bak останется для
+# восстановления. Сейчас же rm -f убирает .bak при успехе. Для регенерируемого
+# файла некритично, но привычка «никогда не редактировать in-place без бэкапа»
+# окупается в долгую.
+sed -i.bak '/^$/N;/^\n$/D' "$OUTPUT_FILE"
+rm -f "$OUTPUT_FILE.bak"
 
 # Финальная проверка: не попали ли plaintext-секреты
 if grep -qiE 'AGE-SECRET-KEY-1|ghp_[A-Za-z0-9]{20}|BEGIN OPENSSH PRIVATE KEY' "$OUTPUT_FILE"; then
