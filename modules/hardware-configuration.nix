@@ -148,6 +148,11 @@ in
     bluetooth = {
       enable = true;                                                        # Включить поддержку Bluetooth
       powerOnBoot = true;                                                   # Включить Bluetooth-адаптер при загрузке
+      settings = {                                                          # Настройки BlueZ (записываются в /etc/bluetooth/main.conf)
+        General = {
+          ControllerMode = "bredr";                                         # Режим контроллера: "bredr" (только Classic Bluetooth) вместо стандартного "dual". Устраняет баг прошивки Intel AX210, из-за которого PipeWire/WirePlumber сыплет предупреждениями "Missing completion reports" и возможны пропуски звука. ВАЖНО: отключает Bluetooth Low Energy (BLE) — для BLE-устройств (фитнес-трекеры, датчики), переключить обратно на "dual"
+        };
+      };
     };
     graphics = {
       enable = true;                                                        # Включить поддержку аппаратного ускорения графики
@@ -156,7 +161,15 @@ in
     nvidia = {
       open = true;                                                          # Использовать открытые модули
       modesetting.enable = true;                                            # Обязательно для Wayland
-      package = config.boot.kernelPackages.nvidiaPackages.latest;           # Стабильный nvidia драйвер
+#       package = config.boot.kernelPackages.nvidiaPackages.latest;           # Стабильный nvidia драйвер
+      package = config.boot.kernelPackages.nvidiaPackages.mkDriver { # у 620.73.04 регрессии в DRM/KMS-части драйвера по этому пока что 615.78.08
+        version = "615.78.08";
+        sha256_64bit = "sha256-Pj9t3cLudnoIGFMAr3vjyyhuznZpjS3eNSRZl4LQf/4=";
+        sha256_aarch64 = "sha256-UHYBE1AYHoGgMfD9AS/jX+S+N8eCDWUft6qolK9Eejc=";
+        openSha256 = "sha256-HBINiOjL0ZJLIAJeNIBYHBnwgUXtNwPPtnFpAI1YwF4=";
+        settingsSha256 = "sha256-inDRpG02sdDgHmlqgu/DsgK8OFdOt1fZIYyXdhlGC/c=";
+        persistencedSha256 = "sha256-RzeR6Ldct6MUxjnXRyThdh5Y3jjMehTVg85MtwuWNX4=";
+      };
     };
     ksm.enable = false;                                                     # Kernel Same‑page Merging – отключено (нужно только для виртуализации)
     xone.enable = true;                                                     # Включить поддержку беспроводных геймпадов Xbox (через официальный драйвер xone)
