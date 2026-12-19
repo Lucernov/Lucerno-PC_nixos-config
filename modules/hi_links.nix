@@ -82,6 +82,11 @@ in
     # Делаем ~/.ollama симлинком на /mnt/ai/Ollama
     (myLib.mkLink "${home}/.ollama" "/mnt/ai/Ollama")
 
+    # ---------- OpenCode ----------
+    (myLib.mkDir "${home}/.config/opencode")
+    (myLib.mkLink "${home}/.config/opencode/opencode.json" "${home}/${configDir}/dotfiles/config/opencode/opencode.json")
+    (myLib.mkLink "${home}/.config/opencode/AGENTS.md" "${home}/${configDir}/dotfiles/config/opencode/AGENTS.md")
+
     # ---------- SocialStream ----------
     (myLib.mkDir "${home}/.config/SocialStream")
     (myLib.mkLink "${home}/.config/SocialStream/config.json" "${home}/${configDir}/dotfiles/config/SocialStream/config.json")
