@@ -244,6 +244,8 @@
     inputs.comfyui-nix.packages.${pkgs.stdenv.hostPlatform.system}.cuda # ComfyUI с поддержкой CUDA для генерации изображений через нейросети
     ollama-cuda                                                   # Ollama с CUDA — локальные LLM (qwen-coder и др.)
     aichat                                                        # CLI-клиент для AI-чатов (OpenAI, Ollama, Claude и др.)
+    opencode
+    opencode-desktop
 
     # ВИРТУАЛКА
   # virtio-win                                                    # Драйверы VirtIO для Windows (не ISO, а папка с драйверами, подключается через CD-ROM как папка)
