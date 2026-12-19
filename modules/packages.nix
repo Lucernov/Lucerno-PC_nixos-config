@@ -110,6 +110,7 @@
     libva-utils                                                   # Утилиты для VA-API (аппаратное ускорение видео)
     wayland-utils                                                 # Набор утилит для диагностики Wayland (например, wayland-info)
     uv                                                            # Менеджер Python-проектов (альтернатива pip + virtualenv)
+    python3                                                       # Python 3 (для uv/venv и gpt2giga)
     gsettings-desktop-schemas                                     # Схемы настроек для GSettings (используются GTK-приложениями)
     base16-schemes                                                # Набор цветовых схем Base16 (для терминалов, редакторов)
     adwaita-icon-theme                                            # Иконки GNOME (нужны Telegram, RetroArch, некоторым GTK-приложениям — убирает предупреждения в логах)
