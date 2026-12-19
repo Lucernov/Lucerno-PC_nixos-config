@@ -118,6 +118,8 @@ in
         "OLLAMA_MODELS=/mnt/ai/Ollama/models"
         "OLLAMA_HOST=127.0.0.1:11434"
         "HOME=${home}"
+        "OLLAMA_FLASH_ATTENTION=1"      # включает flash attention (обязательно для KV-квантования)
+        "OLLAMA_KV_CACHE_TYPE=q8_0"     # квантование KV-кэша (q8_0, ~2× сжатие)
       ];
       # Доступ к GPU (пользователь уже в группах video, render, nvidia)
       # В user-сервисах DeviceAllow не работает, но права пользователя достаточно
