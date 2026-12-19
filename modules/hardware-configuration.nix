@@ -161,8 +161,8 @@ in
     nvidia = {
       open = true;                                                          # Использовать открытые модули
       modesetting.enable = true;                                            # Обязательно для Wayland
-#       package = config.boot.kernelPackages.nvidiaPackages.latest;           # Стабильный nvidia драйвер
-      package = config.boot.kernelPackages.nvidiaPackages.mkDriver { # у 620.73.04 регрессии в DRM/KMS-части драйвера по этому пока что 615.78.08
+#     package = config.boot.kernelPackages.nvidiaPackages.latest;           # Стабильный nvidia драйвер
+      package = config.boot.kernelPackages.nvidiaPackages.mkDriver {        # у 620.73.04 регрессии в DRM/KMS-части драйвера по этому пока что 615.78.08
         version = "615.78.08";
         sha256_64bit = "sha256-Pj9t3cLudnoIGFMAr3vjyyhuznZpjS3eNSRZl4LQf/4=";
         sha256_aarch64 = "sha256-UHYBE1AYHoGgMfD9AS/jX+S+N8eCDWUft6qolK9Eejc=";
@@ -193,7 +193,6 @@ in
     #system.nixos-init.enable = true;                                       # Альтернативная система инициализации (пока не используется)
 
     kernelModules = [                                                       # Модули на основном этапе
-#     "ntsync"                                                              # Модуль для улучшения синхронизации в Wine/Proton (игры) # Встроен в ядро с версии 6.14, явная загрузка не требуется
       "nvidia_uvm"                                                          # Unified Virtual Memory для NVIDIA (CUDA, OpenCL, AI) НЕ УБИРАТЬ. Автоподгрузка иногда может лагать
       "intel_rapl_msr"                                                      # Модуль для чтения энергопотребления процессора (RAPL). Нужен для btop, powertop и других утилит
       "kvm-intel"                                                           # Модуль аппаратной виртуализации KVM для процессоров Intel
