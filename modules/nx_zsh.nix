@@ -108,6 +108,11 @@ let
     #   $EDITOR /tmp/f
     #   age -e -r "$PQ_KEY" -o имя.age < /tmp/f && shred -u /tmp/f
     export PQ_KEY="${pqKey}"
+
+    # ====== uv: только системный Python, не качать предсобранный ======
+    # На NixOS динамически слинкованный Python от uv не запускается (нет /lib64/ld-linux-x86-64.so.2). Запрещаем uv скачивать свой Python — он будет использовать python3 из /nix/store
+    export UV_PYTHON_DOWNLOADS=never
+    export UV_PYTHON_PREFERENCE=only-system
   '';
 
 in
@@ -119,3 +124,4 @@ in
     (myLib.mkLink "${myLib.home}/.p10k.zsh" "${myLib.home}/${configDir}/dotfiles/config/zsh/.p10k.zsh") # Симлинк для пользовательского .p10k.zsh
   ];
 }
+
