@@ -243,10 +243,11 @@
 
     # ИИ
     inputs.comfyui-nix.packages.${pkgs.stdenv.hostPlatform.system}.cuda # ComfyUI с поддержкой CUDA для генерации изображений через нейросети
-    ollama-cuda                                                   # Ollama с CUDA — локальные LLM (qwen-coder и др.)
+    ollama-cuda                                                   # Ollama с CUDA — локальные LLM (nanbeige-3b, qwen3-fast)
+    llama-cpp-cuda                                                # llama.cpp с CUDA — Qwen4 35B MoE (8GB VRAM + RAM, --ot/--lazy-mode)
     aichat                                                        # CLI-клиент для AI-чатов (OpenAI, Ollama, Claude и др.)
-    opencode
-    opencode-desktop
+    opencode                                                      # CLI/TUI ИИ-агент (аналог Claude Code): работает с GigaChat, локальными LLM и встроенными моделями
+    opencode-desktop                                              # GUI-версия OpenCode (Electron); тот же сервер и конфиг ~/.config/opencode
 
     # ВИРТУАЛКА
   # virtio-win                                                    # Драйверы VirtIO для Windows (не ISO, а папка с драйверами, подключается через CD-ROM как папка)

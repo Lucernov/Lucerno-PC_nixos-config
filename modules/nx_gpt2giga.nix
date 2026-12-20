@@ -25,3 +25,9 @@ in
     };
   };
 }
+
+# systemctl --user start gpt2giga      # запустить
+# systemctl --user stop gpt2giga       # остановить
+# systemctl --user restart gpt2giga    # перезапустить
+# systemctl --user status gpt2giga     # статус
+# journalctl --user -u gpt2giga -n 50  # последние логи
