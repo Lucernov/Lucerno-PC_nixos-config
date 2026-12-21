@@ -248,6 +248,7 @@
     aichat                                                        # CLI-клиент для AI-чатов (OpenAI, Ollama, Claude и др.)
     opencode                                                      # CLI/TUI ИИ-агент (аналог Claude Code): работает с GigaChat, локальными LLM и встроенными моделями
     opencode-desktop                                              # GUI-версия OpenCode (Electron); тот же сервер и конфиг ~/.config/opencode
+    deepseek-harness                                              # GUI ИИ-агент (аналог Claude Code)
 
     # ВИРТУАЛКА
   # virtio-win                                                    # Драйверы VirtIO для Windows (не ISO, а папка с драйверами, подключается через CD-ROM как папка)
