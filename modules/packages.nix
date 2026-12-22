@@ -243,8 +243,8 @@
 
     # ИИ
     inputs.comfyui-nix.packages.${pkgs.stdenv.hostPlatform.system}.cuda # ComfyUI с поддержкой CUDA для генерации изображений через нейросети
-    ollama-cuda                                                   # Ollama с CUDA — локальные LLM (nanbeige-3b, qwen3-fast)
-    aichat                                                        # CLI-клиент для AI-чатов (OpenAI, Ollama, Claude и др.)
+#     ollama-cuda                                                   # Ollama с CUDA — локальные LLM (nanbeige-3b, qwen3-fast)
+#     aichat                                                        # CLI-клиент для AI-чатов (OpenAI, Ollama, Claude и др.)
     opencode                                                      # CLI/TUI ИИ-агент (аналог Claude Code): работает с GigaChat, локальными LLM и встроенными моделями
     opencode-desktop                                              # GUI-версия OpenCode (Electron); тот же сервер и конфиг ~/.config/opencode
     deepseek-harness                                              # GUI ИИ-агент (аналог Claude Code)
