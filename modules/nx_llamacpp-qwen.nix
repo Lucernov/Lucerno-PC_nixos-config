@@ -1,8 +1,7 @@
-# modules/nx_llamacpp.nix
+# modules/nx_llamacpp-qwen.nix
 #
 # llama-server для Qwen4-35B-A3B (IQ3_XXS + engram на NVMe).
 # MoE-эксперты слоёв 10–39 выгружены в RAM, attention на GPU.
-# Запускается вручную (wantedBy = []), как и ollama — VRAM 8 GB делят с Ollama-моделями.
 
 { pkgs, pkgs-unstable, ... }:
 
@@ -10,11 +9,11 @@ let
   modelDir = "/mnt/ai/Qwen4-35B-A3B-GGUF";
 in
 {
-  systemd.user.services.llamacpp = {
+  systemd.user.services.llamacpp-qwen = {
     description = "llama-server — Qwen4 35B MoE (8GB VRAM + RAM)";
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
-    wantedBy = [ ];  # запускать вручную: systemctl --user start llamacpp
+    wantedBy = [ ];  # запускать вручную: systemctl --user start llamacpp-qwen
 
     serviceConfig = {
       Type = "simple";
