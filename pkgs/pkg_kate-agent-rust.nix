@@ -11,11 +11,11 @@
 # Связь между ними осуществляется через FFI-мост (крейт `cxx`).
 #
 # ─────────────────────────────────────────────────────────────────────
-# РАБОТА С OLLAMA
+# РАБОТА С LLM (OpenAI-совместимый API)
 # ─────────────────────────────────────────────────────────────────────
 # По умолчанию плагин настроен на работу с ЛОКАЛЬНОЙ Ollama:
-#   URL: http://127.0.0.1:11434/api/chat
-#   Модель: qwen-coder:latest
+#   URL: http://127.0.0.1:8082/v1/chat/completions
+#   Модель: nanbeige-3b (алиас llama-server); qwen4-35b-a3b → :8080
 # Стриминг отключен (stream: false), контекст увеличен до 16384 токенов
 # API-ключ не требуется (пустое поле). Если понадобится внешнее API,
 # настройки можно поменять через шестеренку в самом плагине Kate
@@ -52,11 +52,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "kate-agent-rust";
-  version = "0.1.0";
+  version = "0.2.0";
 
   src = fetchurl {
-    url = "https://github.com/Lucernov/Lucerno-PC_nixos-config/releases/download/kate-agent-0.1.0/kateagentrust-0.1.0.tar.zst";
-    hash = "sha256-q0V2gK0TjBnR5r1bqMTnBGezCtbwWwEzRuaEDl1bg4o=";
+    url = "https://github.com/Lucernov/Lucerno-PC_nixos-config/releases/download/kate-agent-0.2.0/kateagentrust-0.2.0.tar.zst";
+    hash = "sha256-D6BC2j40Cd5rbymXRofS3/FZ8BBY0IUqOVjnAqgwgO4=";
   };
 
   # Распаковываем вручную и указываем, что работаем в текущей папке
@@ -91,7 +91,7 @@ stdenv.mkDerivation (finalAttrs: {
   '';
 
   meta = with lib; {
-    description = "Kate plugin: AI agent with Rust backend (локальная Ollama)";
+    description = "Kate plugin: AI agent with Rust backend (llama.cpp / OpenAI-совместимый API)";
     homepage = "https://github.com/Lucernov/Lucerno-PC_nixos-config";
     license = licenses.mit;
     platforms = [ "x86_64-linux" ];

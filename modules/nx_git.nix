@@ -34,6 +34,18 @@ in
         smudge = git-lfs smudge -- %f
     ''))
 
+    # ---------- gh с токеном из agenix ----------
+    # gh не читает nix.conf access-tokens и ~/.git-credentials — у него своё хранилище (~/.config/gh/hosts.yml)
+    # Вместо `gh auth login` (plaintext-копия токена в home) подкладываем GH_TOKEN из секрета только на время запуска
+    # ~/.local/bin идёт первым в PATH (см. .zshenv) → обёртка перекрывает системный gh
+    (myLib.mkLinkExec "${home}/.local/bin/gh" (pkgs.writeShellScript "gh-with-token" ''
+      if [ -z "''${GH_TOKEN:-}" ] && [ -r ${config.age.secrets."github-token".path} ]; then
+        GH_TOKEN="$(${pkgs.gnused}/bin/sed -n 's/^access-tokens *= *github\.com=//p' ${config.age.secrets."github-token".path})"
+        export GH_TOKEN
+      fi
+      exec ${pkgs.gh}/bin/gh "$@"
+    ''))
+
     # Глобальный файл игнорирования Git (~/.gitignore)
     (myLib.mkLink "${home}/.gitignore" (pkgs.writeText "gitignore" ''
       *.swp
