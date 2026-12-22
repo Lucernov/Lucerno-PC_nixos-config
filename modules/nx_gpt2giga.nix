@@ -11,17 +11,17 @@ let
 in
 {
   systemd.user.services.gpt2giga = {
-    description = "gpt2giga — OpenAI-compatible proxy for GigaChat";
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
-    wantedBy = [ "default.target" ];  # автозапуск при входе
+    description = "gpt2giga — OpenAI-compatible proxy for GigaChat"; # Описание user-сервиса
+    after = [ "network-online.target" ];                             # Запускать после появления сети
+    wants = [ "network-online.target" ];                             # Запрашивать сеть перед стартом
+    wantedBy = [ "default.target" ];                                 # автозапуск при входе в пользовательскую сессию
 
     serviceConfig = {
-      Type = "simple";
-      ExecStart = "${home}/.local/bin/gpt2giga --env-path ${home}/.config/gpt2giga/.env";
-      WorkingDirectory = "${home}/.config/gpt2giga";
-      Restart = "on-failure";
-      RestartSec = 5;
+      Type = "simple";                                               # Обычный foreground-процесс
+      ExecStart = "${home}/.local/bin/gpt2giga --env-path ${home}/.config/gpt2giga/.env"; # Запуск прокси с путём к .env (ключ/scope)
+      WorkingDirectory = "${home}/.config/gpt2giga";                 # Рабочая директория сервиса
+      Restart = "on-failure";                                        # Перезапускать при падении
+      RestartSec = 5;                                                # Пауза перед перезапуском (сек)
     };
   };
 }

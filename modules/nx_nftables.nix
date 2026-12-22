@@ -6,20 +6,20 @@ _:
 
 {
   networking = {
-    nftables.enable = true;
+    nftables.enable = true;                                     # Использовать nftables как backend файервола
     firewall = {
-      enable = true;
-      allowedTCPPorts = [ ];
+      enable = true;                                            # Включить файервол NixOS
+      allowedTCPPorts = [ ];                                    # Открытые TCP-порты (пока пусто)
       allowedUDPPorts = [
-        10999   # DST main game
-        11000   # DST caves shard
-        8766    # DST Steam query
-        27016   # UDP Steam master server
+        10999                                                   # DST main game
+        11000                                                   # DST caves shard
+        8766                                                    # DST Steam query
+        27016                                                   # UDP Steam master server
       ];
-      allowPing = false;
-      logRefusedConnections = false;
-      logRefusedPackets = false;
-      checkReversePath = false;
+      allowPing = false;                                        # Не отвечать на ping (ICMP echo)
+      logRefusedConnections = false;                            # Не логировать отклонённые соединения
+      logRefusedPackets = false;                                # Не логировать отклонённые пакеты
+      checkReversePath = false;                                 # Отключить проверку reverse path
     };
 
     # ========== Таблица для fail2ban ==========
@@ -31,8 +31,8 @@ _:
     #   3. Раскомментировать sshd-джейл в nx_fail2ban.nix.
     #
     # ⚠️  Имя набора addr-set-banned захардкожено в nx_fail2ban.nix (action nftables-set). При переименовании — правьте оба файла
-    nftables.tables."f2b-table" = {
-      family = "inet";
+    nftables.tables."f2b-table" = {                             # Отдельная таблица nftables для банов fail2ban
+      family = "inet";                                          # Семейство inet (IPv4 + IPv6)
       content = ''
         set addr-set-banned {
           type ipv4_addr

@@ -4,13 +4,13 @@
 {
   # ========== Портал XDG (Полное отключение GTK-портала) ==========
   xdg.portal = {
-    enable = true;
-    extraPortals = lib.mkForce [
+    enable = true;                                                  # Включить xdg-desktop-portal (интеграция приложений с рабочим столом)
+    extraPortals = lib.mkForce [                                    # Жёстко задать только KDE-портал (убирает GTK-портал по умолчанию)
       pkgs.kdePackages.xdg-desktop-portal-kde
     ];
-    config = {
-      plasma.default = [ "kde" ];
-      common.default = [ "kde" ];
+    config = {                                                      # Маршрутизация порталов
+      plasma.default = [ "kde" ];                                   # Для сессии Plasma использовать KDE-портал
+      common.default = [ "kde" ];                                   # Для остальных случаев тоже KDE-портал
     };
   };
 

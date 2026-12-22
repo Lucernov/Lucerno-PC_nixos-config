@@ -58,4 +58,5 @@ in
   "lucerno-password.hash.age".publicKeys = [ _admin ];
   "rclone-conf.age".publicKeys           = [ _admin ];
   "amneziavpn-conf.age".publicKeys       = [ _admin ];
+  "searxng-env.age".publicKeys           = [ _admin ];
 }

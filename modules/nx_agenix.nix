@@ -135,6 +135,13 @@
         owner = myLib.userName;
         mode  = "0400";
       };
+
+      "searxng-env" = {                                # Секреты SearXNG (SEARXNG_SECRET), используется в nx_searxng.nix
+        file  = ../secrets/searxng-env.age;
+        owner = "searx";
+        group = "searx";
+        mode  = "0400";
+      };
     };
   };
 }

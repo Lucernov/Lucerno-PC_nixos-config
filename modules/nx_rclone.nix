@@ -50,7 +50,7 @@ in
       serviceConfig = {
         Type = "oneshot";                                                           # Одноразовый сервис (выполнился и завершился)
         User = myLib.userName;                                                      # Запускаем от имени пользователя (чтобы права на файл были правильные)
-        Group = myLib.userName;
+        Group = myLib.userName;                                                     # Группа пользователя
         ExecStart = [
           "${pkgs.coreutils}/bin/rm -f ${home}/.config/rclone/rclone.conf"          # Удаляем старый конфиг
           "${pkgs.coreutils}/bin/install -m 600 ${config.age.secrets."rclone-conf".path} ${home}/.config/rclone/rclone.conf" # Раскладываем новый
@@ -137,7 +137,7 @@ in
           --vfs-cache-max-size 10G \
           --buffer-size 32M \
           --async-read=true'';
-        ExecStop = "/run/current-system/sw/bin/fusermount3 -u /mnt/www-OneDrive";   # Команда размонтирования
+        ExecStop = "/run/current-system/sw/bin/fusermount3 -u /mnt/www-OneDrive";  # Команда размонтирования
         Restart = "on-failure";                                                    # Перезапускать при сбое
         RestartSec = 5;                                                            # Задержка перед перезапуском (5 секунд)
       };
@@ -206,7 +206,7 @@ in
           --vfs-cache-max-size 10G \
           --buffer-size 32M \
           --async-read=true'';
-        ExecStop = "/run/current-system/sw/bin/fusermount3 -u /mnt/www-YandexDisk";     # Команда размонтирования
+        ExecStop = "/run/current-system/sw/bin/fusermount3 -u /mnt/www-YandexDisk";# Команда размонтирования
         Restart = "on-failure";                                                    # Перезапускать при сбое
         RestartSec = 5;                                                            # Задержка перед перезапуском (5 секунд)
       };

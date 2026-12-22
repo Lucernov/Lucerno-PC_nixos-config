@@ -52,13 +52,13 @@ in
   # ─────────────────────────────────────────────────────────────────────────
   systemd.services.libvirt-default-network = {
     description = "Define and start libvirt default NAT network";
-    after       = [ "libvirtd.service" ];
-    requires    = [ "libvirtd.service" ];
-    wantedBy    = [ "multi-user.target" ];
+    after       = [ "libvirtd.service" ];                      # Запускать после libvirtd
+    requires    = [ "libvirtd.service" ];                      # Жёсткая зависимость от libvirtd
+    wantedBy    = [ "multi-user.target" ];                     # Включать при обычной загрузке системы
 
     serviceConfig = {
-      Type            = "oneshot";
-      RemainAfterExit = true;
+      Type            = "oneshot";                             # Одноразовый запуск (скрипт отрабатывает и завершается)
+      RemainAfterExit = true;                                  # Считать сервис активным после успешного завершения
     };
 
     script = ''
@@ -82,7 +82,7 @@ in
 
   assertions = [
     {
-      assertion = lib.hasSuffix "/24" config.my.libvirtSubnet.subnet;
+      assertion = lib.hasSuffix "/24" config.my.libvirtSubnet.subnet; # Поддерживается только подсеть с маской /24
       message = "nx_qemu.nix поддерживает только /24 для libvirt-сети. Правьте netmask/range вручную.";
     }
   ];

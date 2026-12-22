@@ -75,13 +75,6 @@ in
     (myLib.mkLink "${home}/.local/share/kdenlive/export" "${home}/${configDir}/dotfiles/config/kdenlive/export")
     (myLib.mkLink "${home}/.local/share/kdenlive/layouts" "${home}/${configDir}/dotfiles/config/kdenlive/layouts")
 
-#     # ---------- Ollama ----------
-#     # Создаем папку на внешнем диске с правами твоего пользователя
-#     "d /mnt/ai/Ollama 0755 ${myLib.userName} users - -"
-#     "d /mnt/ai/Ollama/models 0755 ${myLib.userName} users - -"
-#     # Делаем ~/.ollama симлинком на /mnt/ai/Ollama
-#     (myLib.mkLink "${home}/.ollama" "/mnt/ai/Ollama")
-
     # ---------- OpenCode ----------
     (myLib.mkDir "${home}/.config/opencode")
     (myLib.mkLink "${home}/.config/opencode/opencode.json" "${home}/${configDir}/dotfiles/config/opencode/opencode.json")

@@ -34,19 +34,16 @@
 
 
       # ========== Проверка конфига без сборки ==========
-      checknix = "cd ${myLib.home}/${myLib.configDirName} && time nix eval .#nixosConfigurations.Lucerno-PC.config.system.build.toplevel";
-      # Полный dry-run (вычисляет + показывает, что будет собрано, но НЕ применяет)
-      check-dry = "cd ${myLib.home}/${myLib.configDirName} && nixos-rebuild dry-build --flake .#Lucerno-PC --option substitute false";
-      # Проверка flake целиком (линтер + сборка всех outputs)
-      check-flake = "cd ${myLib.home}/${myLib.configDirName} && nix flake check --no-build";
+      checknix = "cd ${myLib.home}/${myLib.configDirName} && time nix eval .#nixosConfigurations.Lucerno-PC.config.system.build.toplevel"; # Быстрая проверка: вычислить toplevel без сборки и показать время
+      check-dry = "cd ${myLib.home}/${myLib.configDirName} && nixos-rebuild dry-build --flake .#Lucerno-PC --option substitute false"; # Полный dry-run (вычисляет + показывает, что будет собрано, но НЕ применяет)
+      check-flake = "cd ${myLib.home}/${myLib.configDirName} && nix flake check --no-build";  # Проверка flake целиком (линтер + сборка всех outputs)
 
       # ========== Автообновление плагинов ==========
       pkgupdate = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/update-all-pkgs.sh ${myLib.home}/${myLib.configDirName}";
       # satordist2 намеренно НЕ включён: апстрим не ставит git-теги, nix-update видит только старый v0.6.5 и понижает версию
       # Процедура проверки и ручного обновления — в шапке pkgs/pkg_satordist2.nix
 
-      # Проверка структуры и зависимостей дериваций
-      pkgcheck = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/audit-pkgs.sh";
+      pkgcheck = "bash ${myLib.home}/${myLib.configDirName}/dotfiles/scripts/audit-pkgs.sh";  # Проверка структуры и зависимостей дериваций
 
       # ========== Приложения ==========
       parabolic = "org.nickvision.tubeconverter";                # запустить Parabolic (загрузчик видео/аудио с YouTube)
@@ -117,7 +114,7 @@
       clouds-unmount = "sudo fusermount3 -uz /mnt/www-GoogleDrive /mnt/www-OneDrive /mnt/www-YandexDisk 2>/dev/null; echo '✅ Монтирования очищены'"; # Принудительно размонтировать (если зависло)
 
       # ========== Включение-отключение проектора ==========
-      cinema-on  = "kscreen-doctor output.HDMI-A-1.enable output.HDMI-A-1.mode.1 output.HDMI-A-1.position.2560,360";
-      cinema-off = "kscreen-doctor output.HDMI-A-1.disable output.DP-1.priority.1";
+      cinema-on  = "kscreen-doctor output.HDMI-A-1.enable output.HDMI-A-1.mode.1 output.HDMI-A-1.position.2560,360"; # Включить проектор (HDMI-A-1) и разместить справа от DP-1
+      cinema-off = "kscreen-doctor output.HDMI-A-1.disable output.DP-1.priority.1"; # Выключить проектор, вернуть приоритет на DP-1
     };
 }

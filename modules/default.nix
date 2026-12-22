@@ -71,9 +71,9 @@
   };
 
   # ========== Делегирование cpuset для пользовательских сессий ==========
-  # Разрешает пользовательскому менеджеру systemd (user@.service) управлять привязкой процессов к ядрам (AllowedCPUs) через cgroup v2
+
   systemd.services."user@".serviceConfig = {
-    Delegate = "cpu cpuset io memory pids";
+    Delegate = "cpu cpuset io memory pids";                                                                 # Разрешает менеджеру systemd (user@.service) управлять привязкой процессов к ядрам (AllowedCPUs) через cgroup v2
   };
 
   # ========== Переменные окружения ==========

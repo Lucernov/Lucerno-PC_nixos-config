@@ -44,8 +44,8 @@ let
     textfilterplugin=true
   '';
 
-  sessionTemplate = pkgs.writeText "anonymous.katesession" pluginsSection;
-  sessionFile = "${myLib.home}/.local/share/kate/anonymous.katesession";
+  sessionTemplate = pkgs.writeText "anonymous.katesession" pluginsSection; # Шаблон сессии Kate (только секция плагинов) в nix store
+  sessionFile = "${myLib.home}/.local/share/kate/anonymous.katesession";   # Путь к anonymous-сессии Kate в домашнем каталоге
 
   # Читать флаг из myLib (по умолчанию false)
   autoUpdate = myLib.all.autoUpdateSession or false;
@@ -53,7 +53,7 @@ in
 {
   # Если флаг включён — заменять файл сессии при каждой активации
   system.activationScripts.kate-plugins = lib.mkIf autoUpdate {
-    supportsDryActivation = true;
+    supportsDryActivation = true; # Поддержка dry-activation (скрипт безопасен для режима проверки)
     text = ''
       mkdir -p "${myLib.home}/.local/share/kate"
       cp "${sessionTemplate}" "${sessionFile}"
