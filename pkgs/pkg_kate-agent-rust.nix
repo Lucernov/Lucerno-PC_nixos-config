@@ -50,7 +50,7 @@
 , gcc
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "kate-agent-rust";
   version = "0.2.0";
 

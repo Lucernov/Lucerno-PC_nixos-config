@@ -12,7 +12,7 @@
 , versions
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "orchestools";
   version = versions.orchestools.version;
 

@@ -11,7 +11,7 @@
 , versions
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "ot-piano-s";
   version = versions.ot-piano-s.version;
 

@@ -102,7 +102,7 @@ let
   '';
 in
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "triplecheese";
   version = "1.3.0.12092";
 

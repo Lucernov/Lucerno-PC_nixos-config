@@ -12,7 +12,7 @@
 , versions
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "air-g-plugins";
   version = versions.air-g-plugins.version;
 

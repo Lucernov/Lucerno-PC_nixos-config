@@ -38,7 +38,7 @@
   };
 
   # ========== Выходные данные (outputs) ==========
-  outputs = inputs@{ self, nixpkgs, nixpkgs-unstable, home-manager, plasma-manager, ... }:                 # Функция, которая принимает все входы и возвращает результаты сборки
+  outputs = inputs@{ self, nixpkgs, nixpkgs-unstable, home-manager, ... }:                                 # Функция, которая принимает все входы и возвращает результаты сборки
     let
       # Импортируем модуль pkgs один раз
       pkgsModule = import ./pkgs/default.nix;

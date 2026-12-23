@@ -145,41 +145,49 @@ in
   stylix.targets.qt.enable = lib.mkForce false;   # Отключить Stylix для Qt в Home Manager
   gtk.enable = lib.mkForce false;                 # Полностью отключить встроенный модуль GTK, чтобы обойти баг с распаковкой архива темы
 
-  # Файл конфигурации для GTK2
-  home.file.".gtkrc-2.0" = {
-    force = true;
-    text = ''
-      gtk-theme-name="Catppuccin-Mocha-Standard-Blue-Dark"
-      gtk-icon-theme-name="Gradient-Dark-Icons"
-      gtk-font-name="SF Pro 12"
-      gtk-application-prefer-dark-theme=1
-    '';
-  };
-  # Файлы settings.ini для GTK3 и GTK4
-  home.file.".config/gtk-3.0/settings.ini" = {
-    force = true;
-    text = ''
-      [Settings]
-      gtk-theme-name=Catppuccin-Mocha-Standard-Blue-Dark
-      gtk-font-name=SF Pro 12
-      gtk-icon-theme-name=Gradient-Dark-Icons
-      gtk-application-prefer-dark-theme=1
-    '';
-  };
-  home.file.".config/gtk-4.0/settings.ini" = {
-    force = true;
-    text = ''
-      [Settings]
-      gtk-theme-name=Catppuccin-Mocha-Standard-Blue-Dark
-      gtk-font-name=SF Pro 12
-      gtk-icon-theme-name=Gradient-Dark-Icons
-      gtk-application-prefer-dark-theme=1
-    '';
-  };
+  # GTK2 / GTK3 / GTK4 и тема KDE через home.file (в одном блоке, без repeated_keys)
+  home.file = {
+    # Файл конфигурации для GTK2
+    ".gtkrc-2.0" = {
+      force = true;
+      text = ''
+        gtk-theme-name="Catppuccin-Mocha-Standard-Blue-Dark"
+        gtk-icon-theme-name="Gradient-Dark-Icons"
+        gtk-font-name="SF Pro 12"
+        gtk-application-prefer-dark-theme=1
+      '';
+    };
 
-  # Симлинк на папку темы, чтобы GTK-приложения могли её найти
-  home.file.".local/share/themes/Catppuccin-Mocha-Standard-Blue-Dark".source =
-    "${pkgs.catppuccin-gtk.override { variant = "mocha"; accents = [ "blue" ]; size = "standard"; }}/share/themes/Catppuccin-Mocha-Standard-Blue-Dark";
+    # Файлы settings.ini для GTK3 и GTK4
+    ".config/gtk-3.0/settings.ini" = {
+      force = true;
+      text = ''
+        [Settings]
+        gtk-theme-name=Catppuccin-Mocha-Standard-Blue-Dark
+        gtk-font-name=SF Pro 12
+        gtk-icon-theme-name=Gradient-Dark-Icons
+        gtk-application-prefer-dark-theme=1
+      '';
+    };
+
+    ".config/gtk-4.0/settings.ini" = {
+      force = true;
+      text = ''
+        [Settings]
+        gtk-theme-name=Catppuccin-Mocha-Standard-Blue-Dark
+        gtk-font-name=SF Pro 12
+        gtk-icon-theme-name=Gradient-Dark-Icons
+        gtk-application-prefer-dark-theme=1
+      '';
+    };
+
+    # Симлинк на папку темы, чтобы GTK-приложения могли её найти
+    ".local/share/themes/Catppuccin-Mocha-Standard-Blue-Dark".source =
+      "${pkgs.catppuccin-gtk.override { variant = "mocha"; accents = [ "blue" ]; size = "standard"; }}/share/themes/Catppuccin-Mocha-Standard-Blue-Dark";
+
+    # Файл цветовой схемы для KDE
+    ".local/share/color-schemes/CatppuccinMocha.colors".source = catppuccinMochaColors;
+  };
 
   # Принудительные значения в dconf (для fastfetch и GTK-приложений)
   dconf.settings = {
@@ -189,9 +197,6 @@ in
       icon-theme = lib.mkForce "Gradient-Dark-Icons";
     };
   };
-
-  # Файл цветовой схемы для KDE
-  home.file.".local/share/color-schemes/CatppuccinMocha.colors".source = catppuccinMochaColors;
 
   # =========================================================
   # QT (KDE PLASMA) - РАБОТАЕТ ЧЕРЕЗ PLASMA-MANAGER

@@ -59,9 +59,9 @@
     
     # 🎛️ Плагины - эффекты
     inputs.lucerno-audio.packages.${pkgs.stdenv.hostPlatform.system}.air-g-plugins
-    inputs.lucerno-audio.packages.${pkgs.stdenv.hostPlatform.system}.lostSamplers
-    inputs.lucerno-audio.packages.${pkgs.stdenv.hostPlatform.system}.lostTapes
-    inputs.lucerno-audio.packages.${pkgs.stdenv.hostPlatform.system}.lostVinyls
+    inputs.lucerno-audio.packages.${pkgs.stdenv.hostPlatform.system}.lost-samplers
+    inputs.lucerno-audio.packages.${pkgs.stdenv.hostPlatform.system}.lost-tapes
+    inputs.lucerno-audio.packages.${pkgs.stdenv.hostPlatform.system}.lost-vinyls
     inputs.lucerno-audio.packages.${pkgs.stdenv.hostPlatform.system}.pitchnet
     inputs.lucerno-audio.packages.${pkgs.stdenv.hostPlatform.system}.relic-clap
     inputs.lucerno-audio.packages.${pkgs.stdenv.hostPlatform.system}.satordist2
@@ -106,5 +106,5 @@ nix run 'github:Lucernov/Lucerno-PC_nixos-config#music-pattern-generator'
 ## 📝 Примечания
 
 *   **`amp-locker` и `drum-locker`**: Для отображения заводских пресетов требуется, чтобы папка с данными (`AmpLockerData` или `DrumLockerData`) была доступна в вашей домашней директории. Если пресеты не видны, создайте симлинк из `/run/current-system/sw/share/amp-locker` (или `drum-locker`) в вашу папку конфигурации плагина.
-*   **`mulhacen-clap`**: Временно исключен из публичных пакетов. Жду, пока автор исправит плагин (подробности на [node97.com](https://node97.com/#forum) в ветке "factory presets")
+*   **`mulhacen-clap`**: Пакет присутствует в репозитории и используется локально; статус по апстриму/исправлениям автора стоит проверять отдельно (форум [node97.com](https://node97.com/#forum), ветка "factory presets").
 *   **`Triple-Cheese`**: Не экспортируется из-за сложностей с установкой (плагин требует записи в свои же файлы в домашней директории). Реализация воспроизводимости на другой системе пока в разработке

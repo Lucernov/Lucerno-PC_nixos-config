@@ -102,7 +102,6 @@ in
 
       # ---------- Явное разрешение доступа к устройствам ----------
       DeviceAllow = [
-        "/dev/fuse"                                                                     # Доступ к FUSE (для возможных монтирований внутри ComfyUI)
         "/dev/nvidia0"                                                                  # Основное устройство NVIDIA (видеокарта)
         "/dev/nvidiactl"                                                                # Управление NVIDIA
         "/dev/nvidia-uvm"                                                               # Unified Virtual Memory (нужен для CUDA)
@@ -118,13 +117,11 @@ in
         "HOME=/home/${myLib.userName}"                                                  # Домашняя папка, необходима для ComfyUI (ищет .cache, .config)
       ];
 
-      # ---------- Отключение ограничений systemd, мешающих работе с GPU и FUSE ----------
-      PrivateDevices = false;                                                           # Разрешить доступ к устройствам (/dev/nvidia*, /dev/fuse)
+      # ---------- Ослабление sandboxing для GPU/домашних путей ComfyUI ----------
+      PrivateDevices = false;                                                           # Разрешить доступ к устройствам (/dev/nvidia*, DRM)
       ProtectSystem = "off";                                                            # Отключить защиту системных каталогов (нужно для записи в /tmp и /run)
       ProtectHome = false;                                                              # Разрешить доступ к домашней папке (нужен ~/.cache, ~/.config)
-      NoNewPrivileges = false;                                                          # Разрешить процессу получать новые привилегии (CAP_SYS_ADMIN)
-      PrivateMounts = false;                                                            # Не изолировать точки монтирования (нужно для FUSE)
-      MountFlags = "shared";                                                            # Сделать монтирования разделяемыми (необходимо для FUSE)
+      NoNewPrivileges = false;                                                          # Разрешить процессу получать новые привилегии (на случай helper-процессов)
     };
   };
 

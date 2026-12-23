@@ -26,7 +26,7 @@
 
 let
   mkAudioAssault = { pname, displayName, dataDir, shareDir, version, url, hash, description, homepage }:
-    stdenv.mkDerivation (finalAttrs: {
+    stdenv.mkDerivation (_finalAttrs: {
       inherit pname version;
 
       src = fetchurl { inherit url hash; };

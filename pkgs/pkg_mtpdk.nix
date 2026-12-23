@@ -19,7 +19,7 @@
 , versions
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "mtpdk";
   version = versions.mtpdk.version;
 

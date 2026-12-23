@@ -20,7 +20,7 @@
 , zstd
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "relic-clap";
   version = "0.4.3";
 

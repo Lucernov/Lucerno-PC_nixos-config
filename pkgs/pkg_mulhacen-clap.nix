@@ -47,7 +47,7 @@
 , versions
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "mulhacen-clap";
   version = versions.mulhacen-clap.version;
 

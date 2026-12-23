@@ -5,7 +5,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 #
 # Что объявляется здесь:
-#   1. networking.hostName       — имя ПК, берётся из mylib.hostName (mylib.nix)
+#   1. networking.hostName       — имя ПК, берётся из myLib.hostName (mylib.nix)
 #   2. networking.networkmanager.enable — включение NetworkManager
 #   3. Опции config.my.lan.* (подсеть, шлюз, MAC и т.д.) Потребители: nx_samba.nix, nx_fail2ban.nix, этот же файл (Wi-Fi)
 #   4. Опция config.my.libvirtSubnet.subnet (подсеть virbr0) Потребители: nx_fail2ban.nix, nx_qemu.nix

@@ -44,7 +44,7 @@
 , curl
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "tdr-nova";
   version = "2.2.3";
 
