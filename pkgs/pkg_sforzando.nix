@@ -27,7 +27,7 @@
 , zenity  # Утилита для графических диалогов (GTK). Требуется Sforzando для выбора папки Aria Engine при первом запуске
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "sforzando";
   version = versions.sforzando.version;
 

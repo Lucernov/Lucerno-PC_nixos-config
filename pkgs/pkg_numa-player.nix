@@ -40,7 +40,7 @@
 , versions
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "numa-player";
   version = versions.numa-player.version;
 

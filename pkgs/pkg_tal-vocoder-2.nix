@@ -30,7 +30,7 @@
 , versions
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "tal-vocoder-2";
   version = versions.tal-vocoder-2.version;
 
