@@ -35,7 +35,8 @@ done
 [[ -x /run/current-system/sw/bin/fusermount3 ]] && ok "fusermount3" || fail "fusermount3"
 
 echo "=== 6. НЕЙРОСЕТИ ==="
-systemctl --user is-active --quiet ollama && ok "ollama" || warn "ollama (не автозапускается)"
+systemctl --user is-active --quiet llamacpp-nanbeige && ok "llamacpp-nanbeige" || warn "llamacpp-nanbeige (не автозапускается)"
+systemctl --user is-active --quiet llamacpp-qwen && ok "llamacpp-qwen" || warn "llamacpp-qwen (не автозапускается)"
 systemctl --user is-active --quiet comfyui && ok "comfyui" || warn "comfyui (не автозапускается)"
 
 echo "=== 7. BTRFS ==="
@@ -54,11 +55,6 @@ echo "=== 8. АГЕНИКС ==="
 
 echo "=== 9. ЛОГИ ЯДРА И СИСТЕМЫ (предупреждения) ==="
 # Проверяем наличие конкретных известных проблем
-if journalctl -b -p err | grep -q 'SystemMaxRetentionSec'; then
-  warn "journald: неверный ключ SystemMaxRetentionSec (замените на MaxRetentionSec)"
-else
-  ok "journald: конфигурация корректна"
-fi
 
 if journalctl -b -p err | grep -q 'sched_base_slice_ns'; then
   warn "sysctl: sched_base_slice_ns не существует в этом ядре (удалите из sysctl)"

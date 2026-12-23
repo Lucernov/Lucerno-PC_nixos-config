@@ -59,4 +59,5 @@ in
   "rclone-conf.age".publicKeys           = [ _admin ];
   "amneziavpn-conf.age".publicKeys       = [ _admin ];
   "searxng-env.age".publicKeys           = [ _admin ];
+  "gpt2giga-env.age".publicKeys          = [ _admin ];
 }

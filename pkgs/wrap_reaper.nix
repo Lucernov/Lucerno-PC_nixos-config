@@ -2,7 +2,7 @@
 #
 # Обёртка для REAPER, которая:
 #   1. Переключает CPU governor в performance на время работы (если enablePerformanceMode = true).
-#   2. Ограничивает процесс ядрами 2-11 (только P-ядра i5-13400F).
+#   2. Ограничивает процесс ядрами 4-11 (только P-ядра i5-13400F).
 #   3. Возвращает governor в powersave после выхода (если enablePerformanceMode = true).
 #   4. Подкидывает актуальные библиотеки Python из Nix Store для ReaScript.
 #

@@ -138,8 +138,14 @@
 
       "searxng-env" = {                                # Секреты SearXNG (SEARXNG_SECRET), используется в nx_searxng.nix
         file  = ../secrets/searxng-env.age;
-        owner = "searx";
-        group = "searx";
+        owner = "root";
+        group = "root";
+        mode  = "0400";
+      };
+
+      "gpt2giga-env" = {                               # .env для gpt2giga (ключ/настройки), используется в nx_gpt2giga.nix
+        file  = ../secrets/gpt2giga-env.age;
+        owner = myLib.userName;
         mode  = "0400";
       };
     };

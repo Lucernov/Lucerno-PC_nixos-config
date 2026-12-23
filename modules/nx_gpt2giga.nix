@@ -1,10 +1,11 @@
 # modules/nx_gpt2giga.nix
 #
 # Прокси gpt2giga: принимает OpenAI-совместимые запросы на :8090
-# и переводит их в GigaChat API. Ключ и scope — в ~/.config/gpt2giga/.env
-# (создаётся вручную, chmod 600, в git не хранится).
+# и переводит их в GigaChat API.
+# Секреты (ключ/scope) хранятся в зашифрованном agenix-файле и
+# подключаются через config.age.secrets."gpt2giga-env".path.
 
-{ myLib, ... }:
+{ pkgs, config, myLib, ... }:
 
 let
   inherit (myLib) home;
@@ -18,8 +19,8 @@ in
 
     serviceConfig = {
       Type = "simple";                                               # Обычный foreground-процесс
-      ExecStart = "${home}/.local/bin/gpt2giga --env-path ${home}/.config/gpt2giga/.env"; # Запуск прокси с путём к .env (ключ/scope)
-      WorkingDirectory = "${home}/.config/gpt2giga";                 # Рабочая директория сервиса
+      ExecStart = "${pkgs.lucerno-packages.gpt2giga}/bin/gpt2giga --env-path ${config.age.secrets."gpt2giga-env".path}"; # Запуск прокси с путём к .env из agenix
+      WorkingDirectory = "${home}/.config/gpt2giga";                 # Рабочая директория сервиса (логи/временные файлы)
       Restart = "on-failure";                                        # Перезапускать при падении
       RestartSec = 5;                                                # Пауза перед перезапуском (сек)
     };
