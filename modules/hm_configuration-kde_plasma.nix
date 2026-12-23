@@ -145,7 +145,7 @@ in
   stylix.targets.qt.enable = lib.mkForce false;   # Отключить Stylix для Qt в Home Manager
   gtk.enable = lib.mkForce false;                 # Полностью отключить встроенный модуль GTK, чтобы обойти баг с распаковкой архива темы
 
-  # GTK2 / GTK3 / GTK4 и тема KDE через home.file (в одном блоке, без repeated_keys)
+  # GTK2 / GTK3 / GTK4 и тема KDE через home.file
   home.file = {
     # Файл конфигурации для GTK2
     ".gtkrc-2.0" = {
@@ -158,7 +158,7 @@ in
       '';
     };
 
-    # Файлы settings.ini для GTK3 и GTK4
+    # Файлы settings.ini для GTK3
     ".config/gtk-3.0/settings.ini" = {
       force = true;
       text = ''
@@ -170,6 +170,7 @@ in
       '';
     };
 
+    # Файлы settings.ini для GTK4
     ".config/gtk-4.0/settings.ini" = {
       force = true;
       text = ''
@@ -208,6 +209,7 @@ in
       colorScheme = "CatppuccinMocha";                                      # Цветовая схема Qt/KDE (имя файла .colors из share/color-schemes/)
       iconTheme = "Gradient-Dark-Icons";                                    # Тема иконок (имя директории из share/icons/)
       wallpaper = myLib.wallpaperPath;                                      # Путь к файлу обоев. myLib.wallpaperPath plasma-manager запишет путь в plasma-org.kde.plasma.desktop-appletsrc
+      splashScreen.theme = "None";                                          # Отключить заставку KDE (KSplash) при входе в Plasma
       windowDecorations = {
         library = "org.kde.breeze";                                         # Библиотека движка декораций окон (KWin decoration plugin). "org.kde.breeze" — стандартный движок Breeze из kwin-plugins
         theme = "Breeze";                                                   # Конкретная тема внутри движка (имя из share/kwin/decorations/). Для Breeze обычно совпадает с именем движка
@@ -228,26 +230,26 @@ in
 
 
     # ========== НАСТРОЙКА КЛАВИАТУРЫ ==========
-    input.keyboard = {                                                        # Настройка раскладок и переключения языка в KDE Plasma
+    input.keyboard = {                                                      # Настройка раскладок и переключения языка в KDE Plasma
       layouts = [
-        { layout = "us"; }                                                    # Английская раскладка (по умолчанию первая — активируется при загрузке)
-        { layout = "ru"; }                                                    # Русская раскладка. Можно добавить варианты { layout = "ru"; variant = "phonetic"; } для фонетической русской
+        { layout = "us"; }                                                  # Английская раскладка (по умолчанию первая — активируется при загрузке)
+        { layout = "ru"; }                                                  # Русская раскладка. Можно добавить варианты { layout = "ru"; variant = "phonetic"; } для фонетической русской
       ];
       options = [
-        "grp:ctrl_shift_toggle"                                               # Переключение раскладки по Ctrl+Shift Альтернативы: "grp:caps_toggle" — Caps Lock (удобно для слепой печати)
-        "grp_led:scroll"                                                      # Индикация раскладки через Scroll Lock LED Альтернативы: "grp_led:caps" (Caps Lock LED), "grp_led:num" (Num Lock LED)
+        "grp:ctrl_shift_toggle"                                             # Переключение раскладки по Ctrl+Shift Альтернативы: "grp:caps_toggle" — Caps Lock (удобно для слепой печати)
+        "grp_led:scroll"                                                    # Индикация раскладки через Scroll Lock LED Альтернативы: "grp_led:caps" (Caps Lock LED), "grp_led:num" (Num Lock LED)
       ];
     };
 
     # ========== ЭФФЕКТЫ KWIN И ВИРТУАЛЬНЫЕ СТОЛЫ ==========
-    kwin = {                                                                  # KWin — композитор и оконный менеджер
+    kwin = {                                                                # KWin — композитор и оконный менеджер
       virtualDesktops = {
-        number = 2;                                                           # Количество виртуальных рабочих столов
-        rows = 2;                                                             # Количество рядов в сетке рабочих столов. При number=2 и rows=2 получается сетка 2x1 (два стола в ряд)
+        number = 2;                                                         # Количество виртуальных рабочих столов
+        rows = 2;                                                           # Количество рядов в сетке рабочих столов. При number=2 и rows=2 получается сетка 2x1 (два стола в ряд)
       };
       effects = {
-        blur.enable = true;                                                  # Размытие фона за полупрозрачными окнами и панелями. Работает только если включён translucency (размытие)
-        translucency.enable = true;                                          # Разрешить окнам и панелям быть полупрозрачными. Без этого blur не работает, а окна всегда непрозрачные (полупрозрачность)
+        blur.enable = true;                                                 # Размытие фона за полупрозрачными окнами и панелями. Работает только если включён translucency (размытие)
+        translucency.enable = true;                                         # Разрешить окнам и панелям быть полупрозрачными. Без этого blur не работает, а окна всегда непрозрачные (полупрозрачность)
       };
     };
 
