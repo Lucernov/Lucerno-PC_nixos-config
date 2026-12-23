@@ -320,6 +320,7 @@
 
     ] ++ (with pkgs-unstable; [                                   # Пакеты из нестабильного канала (более свежие версии)
     llama-cpp-cuda                                                # llama.cpp с CUDA — Qwen4 35B MoE (8GB VRAM + RAM, --ot/--lazy-mode)
+  # strata-cli                                                    # аналог llama-cpp но быстрее? Ннадо как-нить протестить
     ]
   );
 
