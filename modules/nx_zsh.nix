@@ -113,6 +113,13 @@ let
     # На NixOS динамически слинкованный Python от uv не запускается (нет /lib64/ld-linux-x86-64.so.2). Запрещаем uv скачивать свой Python — он будет использовать python3 из /nix/store
     export UV_PYTHON_DOWNLOADS=never
     export UV_PYTHON_PREFERENCE=only-system
+
+    # ====== API-ключ SandBase (для opencode) ======
+    # Секрет расшифровывается agenix в /run/agenix/sandbase-api-key (не в git).
+    # Экспорт только если файл доступен, чтобы не ломать shell вне активированной системы.
+    if [ -r /run/agenix/sandbase-api-key ]; then
+      export SANDBASE_API_KEY="$(cat /run/agenix/sandbase-api-key)"
+    fi
   '';
 
 in

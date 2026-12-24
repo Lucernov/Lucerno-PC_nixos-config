@@ -148,6 +148,12 @@
         owner = myLib.userName;
         mode  = "0400";
       };
+
+      "sandbase-api-key" = {                           # API-ключ SandBase (для opencode, используется в nx_zsh.nix / hi_links.nix)
+        file  = ../secrets/sandbase-api-key.age;
+        owner = myLib.userName;
+        mode  = "0400";
+      };
     };
   };
 }

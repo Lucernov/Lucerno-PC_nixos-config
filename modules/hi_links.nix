@@ -16,6 +16,13 @@ in
         *) export PATH="$HOME/.local/bin:$PATH" ;;
       esac
     ''))
+    (myLib.mkLink "${home}/.config/plasma-workspace/env/sandbase-api-key.sh" (pkgs.writeText "sandbase-api-key.sh" ''
+      #!/bin/sh
+      # API-ключ SandBase для opencode (секрет из agenix, не в git/ни в nix store).
+      if [ -r /run/agenix/sandbase-api-key ]; then
+        export SANDBASE_API_KEY="$(cat /run/agenix/sandbase-api-key)"
+      fi
+    ''))
 
     # ---------- Переопределение путей домашних папок ----------
     (myLib.mkLink "${home}/.config/user-dirs.dirs" (pkgs.writeText "user-dirs.dirs" ''
