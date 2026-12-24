@@ -23,6 +23,7 @@
       search = {
         safe_search = 0;                                       # 0=off, 1=moderate, 2=strict
         autocomplete = "duckduckgo";                           # Подсказки поиска
+        formats = [ "html" "json" ];                           # JSON нужен для локального API/MCP-интеграций
       };
     };
   };
