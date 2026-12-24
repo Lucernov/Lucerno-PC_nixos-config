@@ -42,8 +42,15 @@ let
     )
     source $ZSH/oh-my-zsh.sh
 
-    # ====== Nix окружение - nix-shell запускает zsh вместо bash ======
-    export NIX_BUILD_SHELL=zsh
+    # ====== Nix окружение: zsh внутри nix-shell / nix develop ======
+    # ВАЖНО: НЕ задавать NIX_BUILD_SHELL=zsh.
+    # NIX_BUILD_SHELL — shell, которым nix-shell запускает интерактивное окружение
+    # (передаёт bash-аргументы вроде --rcfile). zsh их не понимает, поэтому
+    # nix-shell ломается. Для корректного zsh внутри nix-shell используется
+    # nix-your-shell (пакет уже установлен в modules/packages.nix).
+    if command -v nix-your-shell >/dev/null 2>&1; then
+      nix-your-shell zsh | source /dev/stdin
+    fi
 
     # ====== Powerlevel10k ======
     source ${pkgs.zsh-powerlevel10k}/share/zsh-powerlevel10k/powerlevel10k.zsh-theme
