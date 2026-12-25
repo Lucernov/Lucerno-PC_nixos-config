@@ -160,6 +160,12 @@
         owner = myLib.userName;
         mode  = "0400";
       };
+
+      "github-mcp-token" = {                           # Отдельный GitHub PAT для GitHub MCP в opencode (сырой токен, одна строка)
+        file  = ../secrets/github-mcp-token.age;
+        owner = myLib.userName;
+        mode  = "0400";
+      };
     };
   };
 }

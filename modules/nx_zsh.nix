@@ -131,8 +131,11 @@ let
     fi
 
     # ====== GitHub PAT для GitHub MCP (opencode) ======
-    # Переиспользуем существующий agenix-секрет github-token (формат nix.conf: access-tokens = github.com=<token>).
-    # Извлекаем только значение токена, не печатаем его.
+    # Отдельный секрет (сырой токен) имеет приоритет. Если его нет — fallback на github-token
+    # (формат nix.conf: access-tokens = github.com=<token>).
+    if [ -z "''${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ] && [ -r /run/agenix/github-mcp-token ]; then
+      export GITHUB_PERSONAL_ACCESS_TOKEN="$(cat /run/agenix/github-mcp-token)"
+    fi
     if [ -z "''${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ] && [ -r /run/agenix/github-token ]; then
       _gh_pat="$(sed -n 's/^access-tokens *= *github\.com=//p' /run/agenix/github-token)"
       if [ -n "$_gh_pat" ]; then
