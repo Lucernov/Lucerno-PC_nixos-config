@@ -23,6 +23,25 @@ in
         export SANDBASE_API_KEY="$(cat /run/agenix/sandbase-api-key)"
       fi
     ''))
+    (myLib.mkLink "${home}/.config/plasma-workspace/env/context7-api-key.sh" (pkgs.writeText "context7-api-key.sh" ''
+      #!/bin/sh
+      # API-ключ Context7 MCP для opencode (секрет из agenix, не в git/ни в nix store).
+      if [ -r /run/agenix/context7-api-key ]; then
+        export CONTEXT7_API_KEY="$(cat /run/agenix/context7-api-key)"
+      fi
+    ''))
+    (myLib.mkLink "${home}/.config/plasma-workspace/env/github-mcp-token.sh" (pkgs.writeText "github-mcp-token.sh" ''
+      #!/bin/sh
+      # GitHub PAT для GitHub MCP в opencode (из существующего agenix-секрета github-token).
+      # Секрет в формате nix.conf; извлекаем только значение токена.
+      if [ -z "''${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ] && [ -r /run/agenix/github-token ]; then
+        _gh_pat="$(sed -n 's/^access-tokens *= *github\.com=//p' /run/agenix/github-token)"
+        if [ -n "$_gh_pat" ]; then
+          export GITHUB_PERSONAL_ACCESS_TOKEN="$_gh_pat"
+        fi
+        unset _gh_pat
+      fi
+    ''))
 
     # ---------- Переопределение путей домашних папок ----------
     (myLib.mkLink "${home}/.config/user-dirs.dirs" (pkgs.writeText "user-dirs.dirs" ''

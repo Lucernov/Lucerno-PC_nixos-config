@@ -43,11 +43,7 @@ let
     source $ZSH/oh-my-zsh.sh
 
     # ====== Nix окружение: zsh внутри nix-shell / nix develop ======
-    # ВАЖНО: НЕ задавать NIX_BUILD_SHELL=zsh.
-    # NIX_BUILD_SHELL — shell, которым nix-shell запускает интерактивное окружение
-    # (передаёт bash-аргументы вроде --rcfile). zsh их не понимает, поэтому
-    # nix-shell ломается. Для корректного zsh внутри nix-shell используется
-    # nix-your-shell (пакет уже установлен в modules/packages.nix).
+    # Для корректного zsh внутри nix-shell используется nix-your-shell
     if command -v nix-your-shell >/dev/null 2>&1; then
       nix-your-shell zsh | source /dev/stdin
     fi
@@ -99,8 +95,8 @@ let
     ${aliasString}
   '';
 
-  # Генерация ~/.zshenv: отключает глобальные rc-файлы и добавляет ~/.local/bin в PATH.
-  # Читается ВСЕМИ zsh-шеллами (login и non-login), поэтому покрывает TTY/SSH.
+  # Генерация ~/.zshenv: отключает глобальные rc-файлы и добавляет ~/.local/bin в PATH
+  # Читается ВСЕМИ zsh-шеллами (login и non-login), поэтому покрывает TTY/SSH
   zshenvContent = pkgs.writeText ".zshenv" ''
     setopt no_global_rcs
 
@@ -122,10 +118,27 @@ let
     export UV_PYTHON_PREFERENCE=only-system
 
     # ====== API-ключ SandBase (для opencode) ======
-    # Секрет расшифровывается agenix в /run/agenix/sandbase-api-key (не в git).
-    # Экспорт только если файл доступен, чтобы не ломать shell вне активированной системы.
+    # Секрет расшифровывается agenix в /run/agenix/sandbase-api-key (не в git)
+    # Экспорт только если файл доступен, чтобы не ломать shell вне активированной системы
     if [ -r /run/agenix/sandbase-api-key ]; then
       export SANDBASE_API_KEY="$(cat /run/agenix/sandbase-api-key)"
+    fi
+
+    # ====== API-ключ Context7 MCP (для opencode) ======
+    # Секрет расшифровывается agenix в /run/agenix/context7-api-key (не в git)
+    if [ -r /run/agenix/context7-api-key ]; then
+      export CONTEXT7_API_KEY="$(cat /run/agenix/context7-api-key)"
+    fi
+
+    # ====== GitHub PAT для GitHub MCP (opencode) ======
+    # Переиспользуем существующий agenix-секрет github-token (формат nix.conf: access-tokens = github.com=<token>).
+    # Извлекаем только значение токена, не печатаем его.
+    if [ -z "''${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ] && [ -r /run/agenix/github-token ]; then
+      _gh_pat="$(sed -n 's/^access-tokens *= *github\.com=//p' /run/agenix/github-token)"
+      if [ -n "$_gh_pat" ]; then
+        export GITHUB_PERSONAL_ACCESS_TOKEN="$_gh_pat"
+      fi
+      unset _gh_pat
     fi
   '';
 

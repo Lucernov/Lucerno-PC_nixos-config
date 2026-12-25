@@ -61,4 +61,5 @@ in
   "searxng-env.age".publicKeys           = [ _admin ];
   "gpt2giga-env.age".publicKeys          = [ _admin ];
   "sandbase-api-key.age".publicKeys     = [ _admin ];
+  "context7-api-key.age".publicKeys      = [ _admin ];
 }

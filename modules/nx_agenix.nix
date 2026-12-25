@@ -154,6 +154,12 @@
         owner = myLib.userName;
         mode  = "0400";
       };
+
+      "context7-api-key" = {                           # API-ключ Context7 MCP (для opencode, используется в nx_zsh.nix / hi_links.nix)
+        file  = ../secrets/context7-api-key.age;
+        owner = myLib.userName;
+        mode  = "0400";
+      };
     };
   };
 }
