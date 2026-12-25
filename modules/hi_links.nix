@@ -30,21 +30,6 @@ in
         export CONTEXT7_API_KEY="$(cat /run/agenix/context7-api-key)"
       fi
     ''))
-    (myLib.mkLink "${home}/.config/plasma-workspace/env/github-mcp-token.sh" (pkgs.writeText "github-mcp-token.sh" ''
-      #!/bin/sh
-      # GitHub PAT для GitHub MCP в opencode.
-      # Отдельный секрет (сырой токен) имеет приоритет; fallback — github-token (формат nix.conf).
-      if [ -z "''${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ] && [ -r /run/agenix/github-mcp-token ]; then
-        export GITHUB_PERSONAL_ACCESS_TOKEN="$(cat /run/agenix/github-mcp-token)"
-      fi
-      if [ -z "''${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ] && [ -r /run/agenix/github-token ]; then
-        _gh_pat="$(sed -n 's/^access-tokens *= *github\.com=//p' /run/agenix/github-token)"
-        if [ -n "$_gh_pat" ]; then
-          export GITHUB_PERSONAL_ACCESS_TOKEN="$_gh_pat"
-        fi
-        unset _gh_pat
-      fi
-    ''))
 
     # ---------- Переопределение путей домашних папок ----------
     (myLib.mkLink "${home}/.config/user-dirs.dirs" (pkgs.writeText "user-dirs.dirs" ''

@@ -145,7 +145,6 @@
     fd                                                            # Простая и быстрая альтернатива find
     fzf                                                           # Интерактивный фильтр для командной строки (поиск)
     gh                                                            # GitHub CLI (для работы скрипта update-relic.sh)
-    github-mcp-server                                             # Локальный GitHub MCP-сервер (для OpenCode MCP, PAT из env GITHUB_PERSONAL_ACCESS_TOKEN)
     gping                                                         # Ping с графиком задержек в реальном времени (строит ASCII-график в терминале)
     kitty                                                         # Эмулятор терминала с поддержкой GPU и лигатур
     lazygit                                                       # TUI-интерфейс для Git (удобное управление репозиториями)

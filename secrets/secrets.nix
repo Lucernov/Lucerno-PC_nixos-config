@@ -62,5 +62,4 @@ in
   "gpt2giga-env.age".publicKeys          = [ _admin ];
   "sandbase-api-key.age".publicKeys     = [ _admin ];
   "context7-api-key.age".publicKeys      = [ _admin ];
-  "github-mcp-token.age".publicKeys      = [ _admin ];
 }

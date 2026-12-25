@@ -130,19 +130,6 @@ let
       export CONTEXT7_API_KEY="$(cat /run/agenix/context7-api-key)"
     fi
 
-    # ====== GitHub PAT для GitHub MCP (opencode) ======
-    # Отдельный секрет (сырой токен) имеет приоритет. Если его нет — fallback на github-token
-    # (формат nix.conf: access-tokens = github.com=<token>).
-    if [ -z "''${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ] && [ -r /run/agenix/github-mcp-token ]; then
-      export GITHUB_PERSONAL_ACCESS_TOKEN="$(cat /run/agenix/github-mcp-token)"
-    fi
-    if [ -z "''${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ] && [ -r /run/agenix/github-token ]; then
-      _gh_pat="$(sed -n 's/^access-tokens *= *github\.com=//p' /run/agenix/github-token)"
-      if [ -n "$_gh_pat" ]; then
-        export GITHUB_PERSONAL_ACCESS_TOKEN="$_gh_pat"
-      fi
-      unset _gh_pat
-    fi
   '';
 
 in
