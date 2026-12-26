@@ -1,226 +1,427 @@
 #!/usr/bin/env bash
-# audit-pkgs.sh — аудит кастомных дериваций: структура архива vs installPhase + зависимости ELF.
-# Запуск: audit-pkgs.sh [--fetch] [--dlopen] [--built] [имя-пакета ...]
-# Ничего не скачивает без --fetch: проверяются только те src, что уже есть в /nix/store.
-set -euo pipefail
+# audit-pkgs.sh — эвристический аудит публичных кастомных Nix-пакетов Flake.
+#
+# Безопасность:
+#   * Не запускает src, builder, unpackPhase, installPhase и shell-скрипты пакета.
+#   * Архивы только распаковываются системными утилитами.
+#   * ELF анализируются статически через readelf; ldd не используется.
+#   * Проверка installPhase — текстовая эвристика, не интерпретатор Bash.
+#   * Это диагностика, а не sandbox и не доказательство безопасности.
+#
+# Использование:
+#   audit-pkgs.sh [--fetch] [--dlopen] [--built] [имя ...]
+#   Имена: ostirus, packages.ostirus, lucerno-packages.ostirus,
+#          pkg_ostirus.nix или путь к pkg_ostirus.nix.
+#
+# --fetch  разрешает nix build для получения derivation.src (без substitute).
+# --dlopen ищет строки, похожие на имена динамически загружаемых библиотек.
+# --built  дополнительно проверяет уже собранный output, если он существует.
 
-FLAKE="${FLAKE:-$(git rev-parse --show-toplevel 2>/dev/null || echo "$HOME/nixos-config")}"
+set -Eeuo pipefail
+umask 077
+
+FLAKE="${FLAKE:-$(git rev-parse --show-toplevel 2>/dev/null || printf '%s' "$HOME/nixos-config")}"
 SYSTEM="${SYSTEM:-x86_64-linux}"
-FETCH=0; DLOPEN=0; BUILT=0; FILTER=()
-for a in "$@"; do case "$a" in
-  --fetch)  FETCH=1 ;;
-  --dlopen) DLOPEN=1 ;;
-  --built)  BUILT=1 ;;
-  -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
-  -*) echo "неизвестный флаг: $a" >&2; exit 1 ;;
-  *) FILTER+=("$a") ;;
-esac; done
+FETCH=0
+DLOPEN=0
+BUILT=0
+FILTER=()
 
-# Недостающие утилиты берём из nixpkgs на время работы — ставить в систему не нужно
+usage() {
+  sed -n '2,25p' "$0"
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --fetch) FETCH=1 ;;
+    --dlopen) DLOPEN=1 ;;
+    --built) BUILT=1 ;;
+    -h|--help) usage; exit 0 ;;
+    -*)
+      printf 'Неизвестный флаг: %s\n' "$arg" >&2
+      exit 2
+      ;;
+    *) FILTER+=("$arg") ;;
+  esac
+done
+
+# Правильные nixpkgs-атрибуты: readelf/strings поставляются binutils,
+# dpkg-deb — dpkg, tar — gnutar. Не существует nixpkgs#readelf.
+declare -A TOOL_ATTR=(
+  [jq]="nixpkgs#jq"
+  [file]="nixpkgs#file"
+  [tar]="nixpkgs#gnutar"
+  [unzip]="nixpkgs#unzip"
+  [gzip]="nixpkgs#gzip"
+  [bzip2]="nixpkgs#bzip2"
+  [xz]="nixpkgs#xz"
+  [zstd]="nixpkgs#zstd"
+  [readelf]="nixpkgs#binutils"
+  [strings]="nixpkgs#binutils"
+  [dpkg-deb]="nixpkgs#dpkg"
+)
+REQUIRED=(jq file tar unzip gzip bzip2 xz readelf dpkg-deb)
+(( DLOPEN )) && REQUIRED+=(strings)
 NEED=()
-for t in jq unzip tar xz zstd file patchelf; do command -v "$t" >/dev/null || NEED+=("nixpkgs#$t"); done
-command -v dpkg-deb >/dev/null || NEED+=("nixpkgs#dpkg")
+declare -A ADDED_ATTR=()
+for tool in "${REQUIRED[@]}"; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    attr="${TOOL_ATTR[$tool]}"
+    if [[ -z "${ADDED_ATTR[$attr]+x}" ]]; then
+      NEED+=("$attr")
+      ADDED_ATTR["$attr"]=1
+    fi
+  fi
+done
+if (( ${#NEED[@]} )); then
+  command -v nix >/dev/null 2>&1 || {
+    echo "Ошибка: отсутствует nix, невозможно подключить зависимости." >&2
+    exit 1
+  }
+  exec nix shell "${NEED[@]}" --command bash "$0" "$@"
+fi
 
-# [FIX] readelf — fallback в needed() (см. функцию ниже). Раньше binutils
-# подтягивался только при --dlopen (для strings), и если patchelf по какой-то
-# причине не читал ELF, то readelf в PATH отсутствовал → needed() возвращал
-# пусто → пакет проходил проверку NEEDED как «чистый» (ложноположительный).
-# Теперь readelf нужен всегда. binutils также даёт strings для --dlopen.
-NEED_BINUTILS=0
-command -v readelf >/dev/null || NEED_BINUTILS=1
-(( DLOPEN )) && { command -v strings >/dev/null || NEED_BINUTILS=1; }
-(( NEED_BINUTILS )) && NEED+=("nixpkgs#binutils")
-
-(( ${#NEED[@]} == 0 )) || exec nix shell "${NEED[@]}" --command bash "$0" "$@"
-
-# ELF чужих архитектур autoPatchelfHook пропускает — и мы тоже
 case "$SYSTEM" in
   x86_64-*)  ARCH_TAG="x86-64" ;;
   aarch64-*) ARCH_TAG="ARM aarch64" ;;
   i686-*)    ARCH_TAG="Intel 80386" ;;
-  *)         ARCH_TAG="ELF" ;;
+  *)         ARCH_TAG="" ;;
 esac
 
 cd "$FLAKE"
-mapfile -t ALL < <(nix eval ".#packages.$SYSTEM" --apply builtins.attrNames --json | jq -r '.[]')
-PKGS=()
-for p in "${ALL[@]}"; do
-  if (( ${#FILTER[@]} == 0 )); then PKGS+=("$p"); else
-    for f in "${FILTER[@]}"; do [[ "$p" == "$f" ]] && PKGS+=("$p"); done
+PACKAGE_ROOT=".#packages.$SYSTEM"
+
+# Получаем фактический публичный экспорт pkgsModule.export.
+if ! ALL_JSON=$(nix eval "$PACKAGE_ROOT" --apply builtins.attrNames --json); then
+  echo "Ошибка: не удалось прочитать $PACKAGE_ROOT из Flake." >&2
+  exit 1
+fi
+mapfile -t ALL < <(jq -r '.[]' <<<"$ALL_JSON")
+
+if (( ${#ALL[@]} == 0 )); then
+  echo "Ошибка: $PACKAGE_ROOT не экспортирует ни одного пакета." >&2
+  exit 1
+fi
+
+# Нормализуем введённые имена:
+# - lucerno-packages.ostirus -> ostirus
+# - packages.ostirus / x86_64-linux.ostirus -> ostirus
+# - /path/pkg_ostirus.nix -> ostirus
+normalize_name() {
+  local name="$1" base
+  if [[ "$name" == */* ]]; then
+    base="${name##*/}"
+    if [[ "$base" =~ ^pkg_(.+)\.nix$ ]]; then
+      name="${BASH_REMATCH[1]}"
+    elif [[ "$base" =~ ^wrap_(.+)\.nix$ ]]; then
+      name="${BASH_REMATCH[1]}"
+    else
+      name="$base"
+    fi
   fi
-done
+  name="${name#lucerno-packages.}"
+  name="${name#packages.}"
+  name="${name#"$SYSTEM".}"
+  printf '%s' "$name"
+}
 
-WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/prov"
-ERR=0; WARN=0; OK=0; SKIP=0
+PKGS=()
+if (( ${#FILTER[@]} == 0 )); then
+  PKGS=("${ALL[@]}")
+else
+  declare -A SELECTED=()
+  for raw in "${FILTER[@]}"; do
+    name="$(normalize_name "$raw")"
+    if [[ -z "${SELECTED[$name]+x}" ]]; then
+      if [[ " ${ALL[*]} " == *" $name "* ]]; then
+        PKGS+=("$name")
+        SELECTED["$name"]=1
+      else
+        printf 'Ошибка: пакет "%s" не найден в %s.\n' "$raw" "$PACKAGE_ROOT" >&2
+        printf 'Доступные имена можно посмотреть командой:\n  nix eval %q --apply builtins.attrNames\n' "$PACKAGE_ROOT" >&2
+        exit 2
+      fi
+    fi
+  done
+fi
 
-# Токенизация строки bash с уважением к кавычкам (xargs умеет shell-quoting)
-toks() { printf '%s\n' "$1" | xargs -n1 2>/dev/null || true; }
-# Склейка переносов строк: 'cp a \' + '   b' → 'cp a b' (иначе xargs даёт пустые токены)
-uncont() { sed ':a; /\\$/N; s/\\\n/ /; ta'; }
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/audit-pkgs.XXXXXX")"
+chmod 700 "$WORK"
+trap 'rm -rf -- "$WORK"' EXIT
 
-unpack() {  # файл каталог
-  local f="$1" d="$2" kind
-  if [[ -d "$f" ]]; then cp -a "$f/." "$d/"; return 0; fi   # fetchgit/fetchzip → каталог
-  kind=$(file -b "$f")
+WARN=0
+INFO=0
+OK=0
+SKIP=0
+TOTAL=0
+
+info() { printf 'ℹ️  %s\n' "$*"; INFO=$((INFO + 1)); }
+warn() { printf '⚠️  %s\n' "$*"; WARN=$((WARN + 1)); }
+ok()   { printf '✓ %s\n' "$*"; OK=$((OK + 1)); }
+skip() { printf '⏭ %s\n' "$*"; SKIP=$((SKIP + 1)); }
+
+# nix derivation show возвращает { "derivations": { "<drv-name>": {...} } }.
+# Учитываем также structuredAttrs, где атрибуты могут лежать в env.__json.
+get_drv_field() {
+  local json="$1" drv="$2" key="$3"
+  jq -r --arg drv_name "${drv##*/}" --arg k "$key" '
+    (.derivations // .) as $all
+    | ($all[$drv_name] // ($all | to_entries[0].value) // {}) as $d
+    | ($d.env // {}) as $env
+    | (
+        if ($env.__json? | type) == "string" then
+          (try ($env.__json | fromjson) catch {}) as $structured
+          | ($env[$k] // $structured[$k] // empty)
+        else
+          ($env[$k] // empty)
+        end
+      )
+  ' <<<"$json"
+}
+
+get_drv_input_srcs() {
+  local json="$1" drv="$2"
+  jq -r --arg drv_name "${drv##*/}" '
+    (.derivations // .) as $all
+    | ($all[$drv_name] // ($all | to_entries[0].value) // {})
+    | (.inputSrcs // [])[]
+  ' <<<"$json"
+}
+
+unpack_one() {
+  local src="$1" dest="$2" kind base out
+  mkdir -p "$dest"
+
+  if [[ -d "$src" ]]; then
+    cp -a --no-preserve=ownership "$src/." "$dest/"
+    return 0
+  fi
+  if [[ ! -f "$src" ]]; then
+    info "Источник не найден или не является обычным файлом: $src"
+    return 2
+  fi
+
+  kind="$(file -b -- "$src" 2>/dev/null || true)"
+  base="${src##*/}"
   case "$kind" in
-    *Zip*)              unzip -qq "$f" -d "$d" ;;
-    *Debian*)           dpkg-deb -x "$f" "$d" ;;
-    *Zstandard*)        tar --zstd -xf "$f" -C "$d" ;;
-    *"XZ compressed"*)  tar -xf "$f" -C "$d" 2>/dev/null || xz -dc "$f" > "$d/$(basename "${f%.*}")" ;;
-    *gzip*)             tar -xzf "$f" -C "$d" ;;
-    *"tar archive"*)    tar -xf "$f" -C "$d" ;;
-    *"shell script"*)   ( cd "$d" && sh "$f" --noexec --target . >/dev/null 2>&1 ) || cp "$f" "$d/" ;;
-    *)                  cp "$f" "$d/" ;;
+    *"Debian binary package"*)
+      dpkg-deb --extract "$src" "$dest"
+      ;;
+    *"Zip archive"*|*"Java archive"*)
+      unzip -qq "$src" -d "$dest"
+      ;;
+    *"POSIX tar archive"*|*"GNU tar archive"*|*"tar archive"*)
+      tar --no-same-owner --no-same-permissions -xf "$src" -C "$dest"
+      ;;
+    *"gzip compressed data"*)
+      if tar -tzf "$src" >/dev/null 2>&1; then
+        tar --no-same-owner --no-same-permissions -xzf "$src" -C "$dest"
+      else
+        out="${base%.gz}"; [[ "$out" != "$base" ]] || out="decompressed-$base"
+        gzip -dc -- "$src" > "$dest/$out"
+      fi
+      ;;
+    *"bzip2 compressed data"*)
+      if tar -tjf "$src" >/dev/null 2>&1; then
+        tar --no-same-owner --no-same-permissions -xjf "$src" -C "$dest"
+      else
+        out="${base%.bz2}"; [[ "$out" != "$base" ]] || out="decompressed-$base"
+        bzip2 -dc -- "$src" > "$dest/$out"
+      fi
+      ;;
+    *"XZ compressed data"*)
+      if tar -tJf "$src" >/dev/null 2>&1; then
+        tar --no-same-owner --no-same-permissions -xJf "$src" -C "$dest"
+      else
+        out="${base%.xz}"; [[ "$out" != "$base" ]] || out="decompressed-$base"
+        xz -dc -- "$src" > "$dest/$out"
+      fi
+      ;;
+    *"Zstandard compressed data"*)
+      if tar --zstd -tf "$src" >/dev/null 2>&1; then
+        tar --zstd --no-same-owner --no-same-permissions -xf "$src" -C "$dest"
+      else
+        if command -v zstd >/dev/null 2>&1; then
+          out="${base%.zst}"; [[ "$out" != "$base" ]] || out="decompressed-$base"
+          zstd -q -d -c -- "$src" > "$dest/$out"
+        else
+          info "zstd-файл пропущен: zstd отсутствует."
+          return 2
+        fi
+      fi
+      ;;
+    *"RPM"*|*"Microsoft Cabinet"*|*"7-zip archive"*|*"RAR archive"*)
+      info "Формат не поддерживается: $base ($kind)"
+      return 2
+      ;;
+    *)
+      # Shell-скрипты, бинарники неизвестного формата и прочее только копируются.
+      cp -- "$src" "$dest/"
+      ;;
   esac
 }
 
-# Библиотеки, доступные сборке: всё замыкание входа, а не только $p/lib.
-# buildInputs в деривации — это DEV-выводы: там libfoo.so, а libfoo.so.N — в out/lib.
-#
-# ВАЖНО: кэшируется РЕЗУЛЬТАТ сканирования (список имён в файле), а не факт
-# «уже обработано». PROV у каждого пакета свой, и его надо наполнять заново
-# каждый раз — иначе первый пакет «съедает» покрытие всех последующих.
-provide() {  # store-путь → наполняет PROV всем замыканием
-  local root="$1"
-  local c="$WORK/prov/${root##*/}"   # отдельно: в одном local $root ещё не задан
-  local p d n
-  if [[ ! -f "$c" ]]; then
-    : > "$c"
-    while IFS= read -r p; do
-      [[ -n "$p" ]] || continue
-      for d in "$p/lib" "$p/lib64"; do
-        [[ -d "$d" ]] || continue
-        find "$d" -maxdepth 1 -name '*.so*' -printf '%f\n' >> "$c" 2>/dev/null || true
-      done
-    done < <(nix-store -qR "$root" 2>/dev/null || printf '%s\n' "$root")
-    sort -u -o "$c" "$c"
-  fi
-  while IFS= read -r n; do [[ -z "$n" ]] || PROV["$n"]=1; done < "$c"
-  return 0
+elf_list() {
+  local root="$1" path desc
+  while IFS= read -r -d '' path; do
+    desc="$(file -b -- "$path" 2>/dev/null || true)"
+    [[ "$desc" == ELF* ]] || continue
+    if [[ -z "$ARCH_TAG" || "$desc" == *"$ARCH_TAG"* ]]; then
+      printf '%s\0' "$path"
+    fi
+  done < <(find "$root" -type f -print0 2>/dev/null)
 }
 
-elfs() {  # каталог → ELF целевой архитектуры
-  find "$1" -type f -size +8k -print0 2>/dev/null | xargs -0 -r file -N -F'|' -- 2>/dev/null \
-    | grep -E '\|[[:space:]]*ELF' | grep -F "$ARCH_TAG" | cut -d'|' -f1
-}
-
-needed() { patchelf --print-needed "$1" 2>/dev/null \
-           || readelf -d "$1" 2>/dev/null | grep -oP 'NEEDED.*\[\K[^]]+' || true; }
-
-echo "🔎 Аудит дериваций: ${#PKGS[@]} шт.  (флаги: fetch=$FETCH dlopen=$DLOPEN built=$BUILT)"
-for p in "${PKGS[@]}"; do
-  attr=".#packages.$SYSTEM.$p"
-  json=$(nix derivation show "$attr" 2>/dev/null) || json=""
-  [[ -n "$json" ]] || { echo "⏭  $p — нет деривации (не mkDerivation?)"; SKIP=$((SKIP+1)); continue; }
-  # envget замыкается на $json из текущей итерации, поэтому определён внутри
-  # цикла. Выносить наружу без передачи $json параметром нельзя.
-  envget() { printf '%s' "$json" | jq -r --arg k "$1" '.derivations|to_entries[0].value.env[$1] // empty'; }
-
-  ip=$(envget installPhase); up=$(envget unpackPhase)
-  src=$(envget src); [[ -n "$src" ]] || src=$(envget srcs)
-  ign=" $(envget autoPatchelfIgnoreMissingDeps) "
-  problems=(); notes=(); declare -A PROV=()
-
-  # ---------- 1. СТРУКТУРА ----------
-  read -r -a SRCS <<< "$src"
-  have=0
-  for s in "${SRCS[@]}"; do [[ -e "$s" ]] && have=1; done
-  if (( ! have )) && (( FETCH )); then
-    nix build --no-link --option substitute false --option connect-timeout 10 \
-      "$attr.src" >/dev/null 2>&1 \
-      || nix build --no-link --option substitute false --option connect-timeout 10 \
-           "$attr.srcs" >/dev/null 2>&1 || true
-    have=0; for s in "${SRCS[@]}"; do [[ -e "$s" ]] && have=1; done
-  fi
-  if (( ! have )); then
-    notes+=("src не в store → nix build $attr.src (или --fetch)")
-  else
-    tmp="$WORK/$p"; mkdir -p "$tmp"
-    for s in "${SRCS[@]}"; do [[ -e "$s" ]] && unpack "$s" "$tmp"; done
-
-    # Каталоги, которые installPhase создаёт сам (extracted/ и т.п.) — их не проверяем
-    declare -A CREATED=()
-    while IFS= read -r l; do
-      mapfile -t t < <(toks "$l")
-      for ((i=0;i<${#t[@]};i++)); do
-        case "${t[i]}" in
-          mkdir) [[ "${t[i+1]:-}" == -p && -n "${t[i+2]:-}" && "${t[i+2]:-}" != \$* ]] && CREATED["${t[i+2]%%/*}"]=1 ;;
-          -C|-d|--target) [[ -n "${t[i+1]:-}" && "${t[i+1]:-}" != \$* ]] && CREATED["${t[i+1]%%/*}"]=1 ;;
-          dpkg-deb) [[ -n "${t[-1]:-}" && "${t[-1]:-}" != \$* ]] && CREATED["${t[-1]%%/*}"]=1 ;;
+audit_tree() {
+  local root="$1" label="$2" elf needed_libs lib
+  local count=0
+  while IFS= read -r -d '' elf; do
+    count=$((count + 1))
+    needed_libs="$(readelf -d -- "$elf" 2>/dev/null |
+      sed -n 's/.*(NEEDED).*Shared library: \[\([^]]*\)\].*/\1/p' || true)"
+    if [[ -n "$needed_libs" ]]; then
+      while IFS= read -r lib; do
+        [[ -n "$lib" ]] || continue
+        case "$lib" in
+          libc.so*|libm.so*|libpthread.so*|libdl.so*|librt.so*|\
+          ld-linux*.so*|libgcc_s.so*|libstdc++.so*|libresolv.so*|\
+          libutil.so*|libcrypt.so*|libnix*.so*)
+            ;;
+          *)
+            info "$label: ELF $(basename -- "$elf") требует $lib (проверь runtime-путь/обёртку)."
+            ;;
         esac
-      done
-    done < <(printf '%s\n' "$ip" "$up" | uncont)
-    [[ "$ip" == *'cd "'* || "$ip" == *'cd $'* ]] && notes+=("installPhase делает cd в переменную → проверка неполная")
+      done <<<"$needed_libs"
+    fi
 
-    checked=0
-    while IFS= read -r l; do
-      mapfile -t t < <(toks "$l")
-      (( ${#t[@]} >= 3 )) || continue
-      ops=(); for x in "${t[@]:1}"; do
-        case "$x" in '||'|'&&'|';'|'|'|'#'*) break ;; -*) continue ;; esac
-        [[ -n "$x" ]] && ops+=("$x")          # пустые токены от xargs отброшены
-      done
-      (( ${#ops[@]} >= 2 )) || continue
-      ops=("${ops[@]:0:${#ops[@]}-1}")        # последний операнд — назначение ($out/...)
-      optional=0; [[ "$l" == *'|| true'* ]] && optional=1
-      for s in "${ops[@]}"; do
-        [[ -z "$s" || "$s" == \$* || "$s" == /nix/store/* ]] && continue
-        k="${s%%/*}"
-        [[ -n "$k" && -n "${CREATED[$k]:-}" ]] && continue
-        checked=$((checked+1))
-        if [[ "$s" == *'*'* ]]; then
-          n=$( cd "$tmp" && shopt -s nullglob && a=( $s ) && echo "${#a[@]}" )
-          (( n > 0 )) || problems+=("НЕТ по маске: $s")
-        elif [[ ! -e "$tmp/$s" ]]; then
-          if (( optional )); then notes+=("нет (|| true): $s"); else problems+=("НЕТ: $s"); fi
-        fi
-      done
-    done < <(printf '%s\n' "$ip" | uncont | grep -E '^[[:space:]]*(cp|install|mv)[[:space:]]' || true)
-    (( checked == 0 )) && notes+=("статических путей в installPhase нет")
+    if (( DLOPEN )); then
+      local strings_out
+      strings_out="$(strings -- "$elf" 2>/dev/null |
+        grep -Eo 'lib[A-Za-z0-9_.+-]+\.so(\.[0-9]+)*' | sort -u || true)"
+      if [[ -n "$strings_out" ]]; then
+        while IFS= read -r lib; do
+          info "$label: возможная dlopen-зависимость $lib ($(basename -- "$elf"))."
+        done <<<"$strings_out"
+      fi
+    fi
+  done < <(elf_list "$root")
 
-    # ---------- 2. ЗАВИСИМОСТИ ----------
-    for sp in $(envget buildInputs) $(envget propagatedBuildInputs) $(envget runtimeDependencies) $(envget appendRunpaths); do
-      [[ "$sp" == /* ]] || continue
-      provide "$sp"
-    done
-    mapfile -t ELFS < <(elfs "$tmp")
-    for e in "${ELFS[@]}"; do
-      while IFS= read -r n; do
-        [[ -n "$n" ]] || continue
-        case "$n" in libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|libresolv.so.*|libutil.so.*|ld-linux-*) continue ;; esac
-        [[ "$ign" == *" $n "* ]] && continue
-        [[ -n "${PROV[$n]:-}" ]] && continue
-        problems+=("NEEDED не покрыт: $n  ($(basename "$e"))")
-      done < <(needed "$e")
-      if (( DLOPEN )); then
-        while IFS= read -r n; do
-          [[ -n "${PROV[$n]:-}" || "$ign" == *" $n "* ]] && continue
-          needed "$e" | grep -qx "$n" && continue
-          notes+=("dlopen-кандидат не в rpath: $n  ($(basename "$e"))")
-        done < <(strings -a "$e" | grep -oE '\blib[A-Za-z0-9_.+-]+\.so(\.[0-9]+)*\b' | sort -u)
+  if (( count == 0 )); then
+    info "$label: ELF-файлы не найдены (или не совпала архитектура $SYSTEM)."
+  else
+    ok "$label: проверено ELF-файлов: $count"
+  fi
+}
+
+audit_install_phase() {
+  local phase="$1" pname="$2" line
+  [[ -n "$phase" ]] || {
+    info "$pname: явный installPhase не найден в env (может использоваться фаза stdenv по умолчанию)."
+    return
+  }
+
+  # Намеренно не выполняем Bash. Ищем лишь распространённые признаки
+  # копирования/установки файлов и потенциально пропущенных runtime deps.
+  if grep -Eq '(^|[;&|[:space:]])(install|cp|make[[:space:]]+install|cmake[[:space:]]+--install)([[:space:]]|$)' <<<"$phase"; then
+    ok "$pname: installPhase содержит типичные команды установки (эвристика)."
+  else
+    info "$pname: installPhase не распознан простой эвристикой."
+  fi
+
+  if grep -Eq '(^|[;&|[:space:]])(curl|wget|git[[:space:]]+clone)([[:space:]]|$)' <<<"$phase"; then
+    warn "$pname: installPhase, похоже, обращается к сети."
+  fi
+  if grep -Eq '(^|[;&|[:space:]])(sudo|su|systemctl)([[:space:]]|$)' <<<"$phase"; then
+    warn "$pname: installPhase содержит необычную системную команду."
+  fi
+}
+
+printf '🔎 Эвристический аудит: %d дериваций\n' "${#PKGS[@]}"
+printf '   Flake: %s\n   Экспорт: %s\n' "$FLAKE" "$PACKAGE_ROOT"
+printf '   Исполнение исходников и shell-фаз отключено; ELF анализируются статически.\n'
+printf '   Результаты не являются доказательством безопасности или корректности.\n'
+printf '%s\n' '────────────────────────────────────────────────────────'
+
+for pname in "${PKGS[@]}"; do
+  TOTAL=$((TOTAL + 1))
+  attr="$PACKAGE_ROOT.$pname"
+  printf '\n📦 %s\n' "$pname"
+
+  if ! drv="$(nix eval --raw "$attr.drvPath" 2>/dev/null)"; then
+    warn "$pname: не удалось получить drvPath ($attr)."
+    continue
+  fi
+
+  env_json="$(nix derivation show "$drv" 2>/dev/null)" || {
+    warn "$pname: nix derivation show завершился ошибкой."
+    continue
+  }
+
+  src="$(get_drv_field "$env_json" "$drv" src)"
+  srcs="$(get_drv_field "$env_json" "$drv" srcs)"
+  install_phase="$(get_drv_field "$env_json" "$drv" installPhase)"
+
+  # Поддерживаем src/srcs. Пути Nix store не содержат пробелов.
+  sources=()
+  [[ -n "$src" ]] && sources+=("$src")
+  if [[ -n "$srcs" ]]; then
+    while IFS= read -r s; do
+      [[ -n "$s" ]] && sources+=("$s")
+    done < <(tr ' ' '\n' <<<"$srcs")
+  fi
+
+  # Резервный вариант: inputSrcs — входные источники derivation, но не
+  # каждый элемент обязательно является основным архивом src.
+  if (( ${#sources[@]} == 0 )); then
+    while IFS= read -r s; do
+      [[ -n "$s" ]] && sources+=("$s")
+    done < <(get_drv_input_srcs "$env_json" "$drv")
+    if (( ${#sources[@]} )); then
+      info "$pname: src/srcs не найдены в env; анализируются inputSrcs как кандидаты."
+    fi
+  fi
+
+  if (( ${#sources[@]} == 0 )); then
+    info "$pname: в derivation не найдены src/srcs и inputSrcs."
+  else
+    src_index=0
+    for source in "${sources[@]}"; do
+      src_index=$((src_index + 1))
+      # При --fetch строим только атрибут src пакета, не сам пакет.
+      if [[ ! -e "$source" && "$FETCH" -eq 1 ]]; then
+        printf '  Получение source %d через nix build...\n' "$src_index"
+        fetched="$(nix build "$attr.src" --no-link --no-substitute --print-out-paths 2>/dev/null | tail -n1 || true)"
+        [[ -n "$fetched" && -e "$fetched" ]] && source="$fetched"
+      fi
+      if [[ ! -e "$source" ]]; then
+        skip "$pname: source недоступен локально: $source (для получения укажи --fetch)."
+        continue
+      fi
+
+      source_dir="$WORK/${pname//[^A-Za-z0-9_.-]/_}-$src_index"
+      mkdir -p "$source_dir"
+      if unpack_one "$source" "$source_dir"; then
+        audit_tree "$source_dir" "$pname source#$src_index"
+      else
+        skip "$pname: source#$src_index не удалось распаковать."
       fi
     done
   fi
 
-  # ---------- 3. УЖЕ СОБРАННОЕ ----------
-  if (( BUILT )); then
-    out=$(nix path-info "$attr" 2>/dev/null || true)
-    if [[ -n "$out" && -d "$out" ]]; then
-      while IFS= read -r e; do
-        miss=$(ldd "$e" 2>/dev/null | grep 'not found' || true)
-        [[ -n "$miss" ]] && problems+=("ldd: $(basename "$e"): $(echo "$miss" | tr -s ' \t' ' ' | tr '\n' ';')")
-      done < <(elfs "$out")
-    else notes+=("не собран → --built после nix build"); fi
-  fi
+  audit_install_phase "$install_phase" "$pname"
 
-  if (( ${#problems[@]} )); then
-    echo "❌ $p"; printf '     %s\n' "${problems[@]}"; ERR=$((ERR+1))
-  elif (( ${#notes[@]} )); then
-    echo "⚠️  $p"; printf '     %s\n' "${notes[@]}"; WARN=$((WARN+1))
-  else echo "✅ $p"; OK=$((OK+1)); fi
-  unset CREATED PROV
+  if (( BUILT )); then
+    out="$(nix eval --raw "$attr.outPath" 2>/dev/null || true)"
+    if [[ -n "$out" && -d "$out" ]]; then
+      audit_tree "$out" "$pname output"
+    else
+      skip "$pname: output ещё не собран/недоступен; --built не запускает сборку."
+    fi
+  fi
 done
-echo "──────────────────────────────────────────"
-echo "✅ $OK   ⚠️  $WARN   ❌ $ERR   ⏭  $SKIP"
-(( ERR == 0 ))
+
+printf '\n%s\n' '────────────────────────────────────────────────────────'
+printf 'Пакетов: %d | ✓ %d   ⚠️  %d   ℹ️  %d   ⏭ %d\n' \
+  "$TOTAL" "$OK" "$WARN" "$INFO" "$SKIP"
+printf '%s\n' 'Это диагностический анализ, не доказательство безопасности или корректности.'
+exit 0

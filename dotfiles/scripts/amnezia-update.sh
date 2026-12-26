@@ -1,181 +1,334 @@
 #!/usr/bin/env bash
-# amnezia-update.sh — обновление конфига AmneziaVPN (импорт сервера из .conf)
+# amnezia-update.sh — безопасное обновление AmneziaVPN-конфига через age + agenix.
 #
-# Использование: bash ~/nixos-config/dotfiles/scripts/amnezia-update.sh
-# Или алиас: amnezia-up
+# Сохраняет существующую схему шифрования:
+#   age -r "$PUBKEY" ...                  (публичный PQ-ключ из keys.nix / $PQ_KEY)
+#   age -d -i "$IDENTITY" ...             (приватный identity agenix)
 #
-# -----------------------------------------------------------------------------
-# РУЧНОЕ ОБНОВЛЕНИЕ
-# 1. Бэкап и «оживление» конфига
-# # бэкап текущего (обязательно -L — разыменовать симлинк)
-# cp -L ~/.config/AmneziaVPN.ORG/AmneziaVPN.conf ~/amnezia-old.conf
-# Amnezia в автозапуске — закрываем только GUI, сервис (root) не трогаем
-# pkill -x AmneziaVPN || true
-# # убираем симлинк, кладём обычную записываемую копию
-# rm ~/.config/AmneziaVPN.ORG/AmneziaVPN.conf
-# install -m600 ~/amnezia-old.conf ~/.config/AmneziaVPN.ORG/AmneziaVPN.conf
+# Перед установкой .age проверяет полный цикл шифрования/расшифровки.
+# При ошибке до успешного switch восстанавливает прежний .age, Git HEAD
+# и исходный тип конфига (симлинк/обычный файл).
 #
-# 2. Импорт сервера в AmneziaVPN
-# -Запусти приложение
-# -Добавь сервер через импорт из файла конфигурации → выбери /home/lucerno/111/WARPv2_2026-11-23.conf
-# -Подключись, проверь что интернет работает через новый сервер
-# -Полностью выйди из приложения (трей → Quit) — иначе конфиг не сбросится на диск
-#
-# Проверь, что файл изменился:
-# stat -c '%y  %s байт' ~/.config/AmneziaVPN.ORG/AmneziaVPN.conf
-#
-# 3. Перешифровать секрет (постквантовым ключом age ≥ 1.3.0) $PQ_KEY доступен в интерактивном zsh из ~/.zshenv (генерируется в modules/nx_zsh.nix из secrets/keys.nix)
-# age -r "$PQ_KEY" \
-#     -o ~/nixos-config/secrets/amneziavpn-conf.age \
-#     ~/.config/AmneziaVPN.ORG/AmneziaVPN.conf
-#
-# update
-# -----------------------------------------------------------------------------
+# Важно: rm не гарантирует физическое стирание данных на SSD, Btrfs, CoW
+# или в snapshots. Скрипт не использует shred как гарантию удаления.
 
-set -euo pipefail
+set -Eeuo pipefail
+umask 077
 
 CONF="$HOME/.config/AmneziaVPN.ORG/AmneziaVPN.conf"
-BACKUP="$HOME/.amnezia-backup.conf"
 SECRET="$HOME/nixos-config/secrets/amneziavpn-conf.age"
 KEYS_NIX="$HOME/nixos-config/secrets/keys.nix"
+IDENTITY="$HOME/.config/agenix/keys-pq.txt"
+REPO="$HOME/nixos-config"
+HOST="Lucerno-PC"
+EXPECTED_AGE_PATH="/run/agenix/amneziavpn-conf"
 
-# ---------- Trap: убираем plaintext-бэкап при любом выходе ----------
-# [FIX] Раньше бэкап чистился только в happy path (после шифрования).
-# Если скрипт падал на age или прерывался Ctrl-C, plaintext-конфиг
-# оставался лежать в $HOME. Теперь trap подчищает его при любом exit.
-cleanup() {
-    if [ -f "$BACKUP" ]; then
-        shred -u "$BACKUP" 2>/dev/null || rm -f "$BACKUP"
+WORK_DIR=""
+ORIGINAL_WAS_SYMLINK=false
+ORIGINAL_LINK_TARGET=""
+ORIGINAL_MODE=""
+PREVIOUS_HEAD=""
+CREATED_COMMIT=""
+TRANSACTION_STARTED=false
+SECRET_REPLACED=false
+SYSTEM_SWITCHED=false
+CANDIDATE=""
+RESTORE_FAILED=false
+
+log() { printf '%s\n' "$*"; }
+die() { log "❌ $*" >&2; exit 1; }
+
+restore_config() {
+    [[ "$TRANSACTION_STARTED" == true ]] || return 0
+
+    if [[ "$ORIGINAL_WAS_SYMLINK" == true ]]; then
+        local link_tmp="${CONF}.restore.$$"
+        rm -f -- "$link_tmp"
+        ln -s -- "$ORIGINAL_LINK_TARGET" "$link_tmp" || {
+            log "❌ Не удалось создать временный исходный симлинк." >&2
+            return 1
+        }
+        mv -Tf -- "$link_tmp" "$CONF" || {
+            rm -f -- "$link_tmp"
+            log "❌ Не удалось восстановить исходный симлинк: $CONF" >&2
+            return 1
+        }
+    else
+        local file_tmp
+        file_tmp=$(mktemp "${CONF}.restore.XXXXXX") || return 1
+        if ! install -m "$ORIGINAL_MODE" -- "$WORK_DIR/original.conf" "$file_tmp"; then
+            rm -f -- "$file_tmp"
+            return 1
+        fi
+        if ! mv -fT -- "$file_tmp" "$CONF"; then
+            rm -f -- "$file_tmp"
+            return 1
+        fi
     fi
 }
+
+restore_secret() {
+    [[ "$SECRET_REPLACED" == true ]] || return 0
+    local secret_tmp
+    secret_tmp=$(mktemp "${SECRET}.restore.XXXXXX") || return 1
+    if ! install -m 600 -- "$WORK_DIR/original.age" "$secret_tmp"; then
+        rm -f -- "$secret_tmp"
+        return 1
+    fi
+    if ! mv -fT -- "$secret_tmp" "$SECRET"; then
+        rm -f -- "$secret_tmp"
+        return 1
+    fi
+    SECRET_REPLACED=false
+}
+
+rollback_git() {
+    [[ -n "$CREATED_COMMIT" ]] || return 0
+    local current_head
+    current_head=$(git -C "$REPO" rev-parse HEAD) || return 1
+
+    if [[ "$current_head" == "$CREATED_COMMIT" ]]; then
+        git -C "$REPO" reset --mixed "$PREVIOUS_HEAD"
+    else
+        log "⚠️ HEAD изменился после нашего коммита; автоматический Git rollback пропущен." >&2
+        return 1
+    fi
+}
+
+cleanup() {
+    local status=$?
+    trap - EXIT INT TERM HUP
+
+    if [[ "$status" -ne 0 && "$SYSTEM_SWITCHED" != true ]]; then
+        log ""
+        log "⚠️ Ошибка до подтверждённого успешного switch. Восстанавливаю исходное состояние..."
+
+        if ! restore_secret; then
+            log "❌ Не удалось восстановить прежний .age: $SECRET" >&2
+            RESTORE_FAILED=true
+        fi
+
+        if ! rollback_git; then
+            log "❌ Не удалось автоматически откатить созданный Git-коммит." >&2
+            RESTORE_FAILED=true
+        elif [[ -z "$CREATED_COMMIT" && "$TRANSACTION_STARTED" == true ]]; then
+            # До начала транзакции проверено, что этот путь не имел staged-изменений.
+            if ! git -C "$REPO" restore --staged -- secrets/amneziavpn-conf.age; then
+                log "❌ Не удалось очистить staged-состояние секрета." >&2
+                RESTORE_FAILED=true
+            fi
+        fi
+
+        if ! restore_config; then
+            log "❌ Не удалось восстановить исходный конфиг/симлинк: $CONF" >&2
+            RESTORE_FAILED=true
+        fi
+
+        if [[ "$RESTORE_FAILED" == false ]]; then
+            log "✓ Исходный конфиг, симлинк, .age и Git-состояние восстановлены."
+        else
+            log "❗ Автоматическое восстановление завершилось не полностью; нужна ручная проверка." >&2
+        fi
+    fi
+
+    if [[ -n "$CANDIDATE" && -e "$CANDIDATE" ]]; then
+        rm -f -- "$CANDIDATE"
+    fi
+    if [[ -n "$WORK_DIR" && -d "$WORK_DIR" ]]; then
+        rm -rf -- "$WORK_DIR"
+    fi
+
+    exit "$status"
+}
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
-# ---------- 0. Публичный PQ-ключ (единый источник — secrets/keys.nix) ----------
-# Приоритет 1: $PQ_KEY уже в окружении
-#   - Если скрипт запущен из интерактивного zsh, переменная приходит из ~/.zshenv (см. modules/nx_zsh.nix) и наследуется через export
-#   - Если из cron / systemd / чистого bash — переменной нет
-# Приоритет 2: вытащить ключ из secrets/keys.nix через nix eval
-#   Это надёжно работает в любом контексте, где доступен nix
-if [ -n "${PQ_KEY:-}" ]; then
-    PUBKEY="$PQ_KEY"
-    echo "🔑 Публичный PQ-ключ: из \$PQ_KEY (унаследован из ~/.zshenv)"
-else
-    # [FIX] Раньше 2>/dev/null скрывал диагностику nix eval — при битом
-    # keys.nix выводилось голое «Не удалось получить ключ». Теперь stderr
-    # сохраняется во временный файл и показывается пользователю.
-    errf=$(mktemp)
-    if ! PUBKEY=$(nix eval --raw --file "$KEYS_NIX" admin 2>"$errf"); then
-        echo "❌ Не удалось получить публичный ключ из $KEYS_NIX"
-        echo "   nix eval сообщил:"
-        sed 's/^/     /' "$errf" >&2
-        rm -f "$errf"
-        echo "   Проверь: nix eval --raw --file $KEYS_NIX admin"
-        exit 1
-    fi
-    rm -f "$errf"
-    echo "🔑 Публичный PQ-ключ: из $KEYS_NIX"
-fi
+# ---------- Предварительные проверки ----------
+for cmd in age nix git nh pgrep mktemp install stat readlink cmp cp mv; do
+    command -v "$cmd" >/dev/null 2>&1 || die "Не найдена обязательная команда: $cmd"
+done
 
-if [ -z "$PUBKEY" ]; then
-    echo "❌ Публичный ключ пуст — проверь $KEYS_NIX"
-    exit 1
-fi
+[[ -d "$REPO/.git" || -f "$REPO/.git" ]] || die "Не найден Git-репозиторий: $REPO"
+[[ -f "$SECRET" ]] || die "Зашифрованный секрет не найден: $SECRET"
+[[ -r "$IDENTITY" ]] || die "Не найден/недоступен приватный identity agenix: $IDENTITY"
+[[ -e "$CONF" || -L "$CONF" ]] || die "Конфиг не найден: $CONF"
+[[ -f "$KEYS_NIX" ]] || die "Не найден файл публичных ключей: $KEYS_NIX"
 
-# ---------- 1. Проверка, что Amnezia (GUI) не запущена ----------
-# AmneziaVPN-service (root, parent=PID1) — это фоновый демон, он живёт всегда и конфигу не мешает. Проверяем только GUI
 if pgrep -x "AmneziaVPN" >/dev/null 2>&1; then
-    echo "⚠  AmneziaVPN (GUI) запущена. Закрой её полностью (трей → Quit) и запусти скрипт снова"
-    exit 1
+    die "AmneziaVPN GUI запущена. Полностью выйди через трей → Quit и повтори."
 fi
 
-# ---------- 2. Бэкап и разблокировка конфига ----------
-if [ ! -e "$CONF" ]; then
-    echo "❌ Конфиг не найден: $CONF"
-    exit 1
-fi
-
-# [FIX] Бэкап делаем ВСЕГДА и ДО любых изменений.
-# Раньше бэкап создавался только в symlink-ветке. Если конфиг уже
-# был writable (пользователь разблокировал вручную или предыдущий
-# запуск упал после разблокировки), то:
-#   - проверка «изменился ли конфиг» пропускалась (бэкапа-то нет),
-#   - скрипт мог зашифровать невалидный/неизменённый конфиг молча.
-# Теперь бэкап = pre-edit snapshot; в symlink-ветке сравниваем с ним,
-# в writable-ветке требуем явное подтверждение (см. ниже).
-cp -L "$CONF" "$BACKUP"
-echo "💾 Бэкап: $BACKUP ($(stat -c%s "$BACKUP") байт)"
-
-if [ -L "$CONF" ]; then
-    echo "🔓 Разблокирую конфиг (снимаю read-only симлинк)..."
-    rm "$CONF"
-    install -m600 "$BACKUP" "$CONF"
-    echo "✓ Конфиг теперь writable"
-    echo ""
-    echo "📋 Что делать дальше:"
-    echo "   1. Запусти AmneziaVPN"
-    echo "   2. Импортируй сервер из .conf файла"
-    echo "   3. Подключись и проверь работу"
-    echo "   4. Выйди из приложения (трей → Quit, НЕ просто закрыть окно!)"
-    echo ""
-    read -rp "⏎  Нажми Enter когда закончишь..."
-
-    # Проверяем что конфиг реально изменился: сравниваем с pre-edit бэкапом
-    if cmp -s "$CONF" "$BACKUP"; then
-        echo "⚠  Конфиг не изменился — нечего шифровать."
-        exit 1
-    fi
-    echo "✓ Конфиг изменился ($(stat -c%s "$CONF") байт)"
+# Тот же способ получения публичного ключа, что и в исходном скрипте.
+if [[ -n "${PQ_KEY:-}" ]]; then
+    PUBKEY="$PQ_KEY"
+    log "🔑 Публичный PQ-ключ получен из переменной PQ_KEY."
 else
-    # [FIX] Writable-ветка: конфиг уже не симлинк. Мы не можем проверить
-    # «изменился ли», потому что бэкап сделан ПОСЛЕ правок пользователя.
-    # Требуем явное подтверждение — иначе есть шанс зашифровать мусор.
-    echo "⚠  Конфиг уже writable (не симлинк)."
-    echo "   Я не могу проверить, импортировал ли ты сервер в AmneziaVPN —"
-    echo "   бэкап делается уже после твоих правок (сравнение невозможно)."
-    echo "   Убедись, что шаг 2 (импорт + проверка + трей→Quit) выполнен."
-    read -rp "⏎  Продолжить? [y/N] " ans
-    if [[ ! "$ans" =~ ^[Yy]$ ]]; then
-        echo "Отмена."
-        exit 1
+    PUBKEY=$(nix eval --raw --file "$KEYS_NIX" admin) ||
+        die "Не удалось получить публичный ключ admin из $KEYS_NIX"
+    log "🔑 Публичный PQ-ключ получен из $KEYS_NIX."
+fi
+[[ -n "$PUBKEY" ]] || die "Публичный ключ пуст."
+
+# Временный каталог с закрытыми правами; предпочтительно XDG_RUNTIME_DIR (обычно tmpfs).
+if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "$XDG_RUNTIME_DIR" && -w "$XDG_RUNTIME_DIR" ]]; then
+    TMP_BASE="$XDG_RUNTIME_DIR"
+else
+    TMP_BASE="$HOME/.cache"
+    install -d -m 700 "$TMP_BASE"
+fi
+WORK_DIR=$(mktemp -d "$TMP_BASE/amnezia-update.XXXXXX")
+chmod 700 "$WORK_DIR"
+
+# Сохраняем исходную структуру и содержимое до любых изменений.
+if [[ -L "$CONF" ]]; then
+    ORIGINAL_WAS_SYMLINK=true
+    ORIGINAL_LINK_TARGET=$(readlink -- "$CONF") ||
+        die "Не удалось прочитать исходную цель симлинка."
+else
+    ORIGINAL_MODE=$(stat -c '%a' -- "$CONF") ||
+        die "Не удалось прочитать права исходного конфига."
+fi
+
+cp -L -- "$CONF" "$WORK_DIR/original.conf" ||
+    die "Не удалось сохранить исходный конфиг."
+cp -- "$SECRET" "$WORK_DIR/original.age" ||
+    die "Не удалось сохранить исходный .age."
+chmod 600 "$WORK_DIR/original.conf" "$WORK_DIR/original.age"
+
+PREVIOUS_HEAD=$(git -C "$REPO" rev-parse HEAD) ||
+    die "Не удалось определить текущий Git HEAD."
+
+# Не вмешиваемся в уже существующие изменения именно этого секрета.
+if ! git -C "$REPO" diff --quiet -- secrets/amneziavpn-conf.age ||
+   ! git -C "$REPO" diff --cached --quiet -- secrets/amneziavpn-conf.age; then
+    die "В Git уже есть изменения secrets/amneziavpn-conf.age. Сначала разберись с ними вручную."
+fi
+
+TRANSACTION_STARTED=true
+
+# ---------- Временное снятие симлинка и импорт ----------
+if [[ "$ORIGINAL_WAS_SYMLINK" == true ]]; then
+    log "🔓 Временно снимаю симлинк AmneziaVPN..."
+    rm -- "$CONF"
+    install -m 600 -- "$WORK_DIR/original.conf" "$CONF"
+
+    log ""
+    log "Импортируй сервер в AmneziaVPN, проверь соединение и полностью выйди"
+    log "из приложения через трей → Quit."
+    read -rp "Нажми Enter после завершения импорта и выхода из AmneziaVPN..."
+
+    [[ -f "$CONF" && ! -L "$CONF" ]] ||
+        die "После импорта конфиг отсутствует или снова стал симлинком."
+    if cmp -s -- "$CONF" "$WORK_DIR/original.conf"; then
+        die "Конфиг не изменился — новый секрет создавать не из чего."
+    fi
+else
+    log "⚠️ Конфиг уже обычный файл, не симлинк."
+    log "Убедись, что импорт завершён и AmneziaVPN полностью закрыта."
+    read -rp "Продолжить с текущим конфигом? [y/N] " answer
+    [[ "$answer" =~ ^[Yy]$ ]] || die "Отменено пользователем."
+fi
+
+[[ -s "$CONF" ]] || die "Новый конфиг пуст."
+cp -- "$CONF" "$WORK_DIR/new.conf"
+chmod 600 "$WORK_DIR/new.conf"
+log "✓ Конфиг готов ($(stat -c '%s' "$CONF") байт)."
+
+# ---------- Шифрование тем же age/PQ-ключом и проверка расшифровкой ----------
+CANDIDATE=$(mktemp "$(dirname "$SECRET")/.amneziavpn-conf.age.XXXXXX")
+DECRYPTED="$WORK_DIR/decrypted.conf"
+chmod 600 "$CANDIDATE"
+
+log "🔐 Шифрую во временный .age-файл тем же публичным PQ-ключом..."
+age -r "$PUBKEY" -o "$CANDIDATE" "$WORK_DIR/new.conf" ||
+    die "age не смог зашифровать конфиг."
+[[ -s "$CANDIDATE" ]] || die "Получен пустой зашифрованный файл."
+
+log "🔎 Проверяю расшифровку приватным identity agenix..."
+age -d -i "$IDENTITY" -o "$DECRYPTED" "$CANDIDATE" ||
+    die "Новый .age не расшифровывается приватным identity agenix."
+
+cmp -s -- "$WORK_DIR/new.conf" "$DECRYPTED" ||
+    die "Расшифрованный результат отличается от исходного конфига."
+log "✓ Шифрование и обратная расшифровка проверены; содержимое совпадает."
+
+# ---------- Атомарная установка проверенного секрета ----------
+log "📦 Атомарно устанавливаю проверенный секрет..."
+SECRET_REPLACED=true
+mv -fT -- "$CANDIDATE" "$SECRET"
+CANDIDATE=""
+
+# ---------- Коммит только нужного файла ----------
+log "📝 Коммичу только secrets/amneziavpn-conf.age..."
+git -C "$REPO" add -- secrets/amneziavpn-conf.age
+
+COMMIT_MSG="chore(secrets): update AmneziaVPN config $(date '+%Y-%m-%d %H:%M:%S')"
+if git -C "$REPO" diff --cached --quiet -- secrets/amneziavpn-conf.age; then
+    die "Git не видит изменений секрета после установки; проверь файл и .gitignore."
+fi
+
+if git -C "$REPO" commit --only secrets/amneziavpn-conf.age -m "$COMMIT_MSG"; then
+    CREATED_COMMIT=$(git -C "$REPO" rev-parse HEAD) ||
+        die "Не удалось определить созданный коммит."
+else
+    current_head=$(git -C "$REPO" rev-parse HEAD) || true
+    if [[ -n "${current_head:-}" && "$current_head" != "$PREVIOUS_HEAD" ]]; then
+        CREATED_COMMIT="$current_head"
+    fi
+    die "Не удалось создать локальный коммит секрета."
+fi
+
+# ---------- Пересборка/активация ----------
+log ""
+log "🔨 Пересобираю систему..."
+nh os switch ".#$HOST" ||
+    die "nh os switch завершился с ошибкой. Скрипт попробует восстановить файлы и Git."
+
+# С этого момента система уже переключена: не откатываем новый секрет автоматически.
+SYSTEM_SWITCHED=true
+SECRET_REPLACED=false
+TRANSACTION_STARTED=false
+
+# ---------- Проверка восстановления симлинка после switch ----------
+log "🔗 Проверяю восстановление симлинка и активацию нового секрета..."
+if [[ ! -L "$CONF" ]]; then
+    log "⚠️ После switch конфиг не стал симлинком."
+    log "Восстанавливаю ожидаемый симлинк на $EXPECTED_AGE_PATH."
+    link_tmp="${CONF}.restore.$$"
+    rm -f -- "$link_tmp"
+    if ln -s -- "$EXPECTED_AGE_PATH" "$link_tmp" && mv -Tf -- "$link_tmp" "$CONF"; then
+        log "✓ Симлинк создан. Проверь доступность /run/agenix/amneziavpn-conf."
+    else
+        rm -f -- "$link_tmp"
+        log "❗ Не удалось восстановить симлинк автоматически: $CONF" >&2
+    fi
+elif [[ "$(readlink -- "$CONF")" != "$EXPECTED_AGE_PATH" ]]; then
+    log "⚠️ Симлинк указывает не на ожидаемый путь. Исправляю его на $EXPECTED_AGE_PATH."
+    link_tmp="${CONF}.restore.$$"
+    rm -f -- "$link_tmp"
+    if ln -s -- "$EXPECTED_AGE_PATH" "$link_tmp" && mv -Tf -- "$link_tmp" "$CONF"; then
+        log "✓ Цель симлинка исправлена."
+    else
+        rm -f -- "$link_tmp"
+        log "❗ Не удалось исправить цель симлинка автоматически." >&2
     fi
 fi
 
-# ---------- 3. Шифрование (PQ-ключ) ----------
-# age ≥ 1.3.0 корректно работает с ключами `age1pq1...` (ML-KEM-768 + X25519)
-# На выходе получится .age-файл с заголовком `-> mlkem768x25519 ...`, совместимый с agenix (он использует системный age при активации)
-echo "🔐 Шифрую новый конфиг (PQ-ключ age1pq1...)..."
-age -r "$PUBKEY" -o "$SECRET" "$CONF"
-echo "✓ Секрет обновлён: $SECRET"
-
-# ---------- 4. Очистка плейнтекста ----------
-# Trap тоже это сделает при выходе, но явный вызов + сообщение — понятнее для UX
-if [ -f "$BACKUP" ]; then
-    shred -u "$BACKUP" 2>/dev/null || rm -f "$BACKUP"
-    echo "✓ Бэкап удалён"
+if [[ -L "$CONF" && -r "$CONF" ]] && cmp -s -- "$WORK_DIR/new.conf" "$CONF"; then
+    log "✓ Симлинк восстановлен, новый секрет доступен и совпадает с импортированным конфигом."
+else
+    log "⚠️ Switch завершился успешно, но проверить новый конфиг через симлинк не удалось."
+    log "Проверь agenix и файл $EXPECTED_AGE_PATH вручную."
 fi
 
-# ---------- 5. Коммит и пуш в Git ----------
-echo ""
-echo "📦 Коммичу изменения в Git..."
-cd "$HOME/nixos-config"
-git add -A
-git commit -m "amneziavpn: обновление конфига $(date '+%Y-%m-%d %H:%M:%S')" || echo "  (нечего коммитить)"
-
-# [FIX] Раньше `git push` без обёртки ронял скрипт на set -e при отсутствии
-# сети — секрет уже зашифрован, но nh os switch не запускался. Теперь
-# предупреждаем и продолжаем: пересборка от пуша не зависит.
-echo "🚀 Пушу в удалёнку..."
-if ! git push; then
-    echo "⚠  git push не удался (сеть?)."
-    echo "   Секрет зашифрован и закоммичен локально, но не отправлен."
-    echo "   Запушь вручную позже: cd ~/nixos-config && git push"
+# ---------- Push после успешной активации ----------
+log "🚀 Отправляю локальный коммит в remote..."
+if ! git -C "$REPO" push; then
+    log "⚠️ Push не удался. Система обновлена, коммит остался локально."
+    log "Позже выполни: cd ~/nixos-config && git push"
 fi
 
-# ---------- 6. Пересборка ----------
-echo ""
-echo "🔨 Пересобираю систему (nh os switch, живой прогресс)..."
-nh os switch .#Lucerno-PC
-
-echo ""
-echo "✅ Готово! AmneziaVPN обновлена с новым сервером"
-echo "   Конфиг снова read-only (через симлинк на /run/agenix/...)"
+log ""
+log "✅ Обновление AmneziaVPN завершено; switch выполнен."

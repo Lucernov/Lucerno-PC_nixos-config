@@ -242,7 +242,7 @@
 
     # ИИ
     inputs.comfyui-nix.packages.${pkgs.stdenv.hostPlatform.system}.cuda # ComfyUI с поддержкой CUDA для генерации изображений через нейросети
-    opencode                                                      # CLI/TUI ИИ-агент (аналог Claude Code): работает с GigaChat, локальными LLM и встроенными моделями
+    opencode                                                      # CLI/TUI ИИ-агент (аналог Claude Code): работает с GigaChat, локальными LLM и встроенными моделями v2.3.0 (с 2.6 был переход на раст)
     opencode-desktop                                              # GUI-версия OpenCode (Electron); тот же сервер и конфиг ~/.config/opencode
     deepseek-harness                                              # GUI ИИ-агент (аналог Claude Code)
 
