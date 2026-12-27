@@ -78,7 +78,33 @@ if (( ${#NEED[@]} )); then
     echo "Ошибка: отсутствует nix, невозможно подключить зависимости." >&2
     exit 1
   }
+  if [[ "${AUDIT_PKGS_NIX_SHELL_TRIED:-0}" == "1" ]]; then
+    echo "Ошибка: после nix shell всё ещё отсутствуют необходимые команды:" >&2
+    for tool in "${REQUIRED[@]}"; do
+      if ! command -v "$tool" >/dev/null 2>&1; then
+        printf '  - %s (%s)\n' "$tool" "${TOOL_ATTR[$tool]:-unknown}" >&2
+      fi
+    done
+    exit 1
+  fi
+  export AUDIT_PKGS_NIX_SHELL_TRIED=1
   exec nix shell "${NEED[@]}" --command bash "$0" "$@"
+fi
+if [[ "${AUDIT_PKGS_NIX_SHELL_TRIED:-0}" == "1" ]]; then
+  # Повторный запуск после nix shell: убедиться, что команды действительно доступны.
+  MISSING_AFTER=()
+  for tool in "${REQUIRED[@]}"; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+      MISSING_AFTER+=("$tool")
+    fi
+  done
+  if (( ${#MISSING_AFTER[@]} )); then
+    echo "Ошибка: после nix shell всё ещё отсутствуют необходимые команды:" >&2
+    for tool in "${MISSING_AFTER[@]}"; do
+      printf '  - %s (%s)\n' "$tool" "${TOOL_ATTR[$tool]:-unknown}" >&2
+    done
+    exit 1
+  fi
 fi
 
 case "$SYSTEM" in
@@ -130,10 +156,14 @@ if (( ${#FILTER[@]} == 0 )); then
   PKGS=("${ALL[@]}")
 else
   declare -A SELECTED=()
+  declare -A KNOWN=()
+  for known in "${ALL[@]}"; do
+    KNOWN["$known"]=1
+  done
   for raw in "${FILTER[@]}"; do
     name="$(normalize_name "$raw")"
     if [[ -z "${SELECTED[$name]+x}" ]]; then
-      if [[ " ${ALL[*]} " == *" $name "* ]]; then
+      if [[ -n "${KNOWN[$name]+x}" ]]; then
         PKGS+=("$name")
         SELECTED["$name"]=1
       else
@@ -176,6 +206,30 @@ get_drv_field() {
           ($env[$k] // empty)
         end
       )
+    | if type == "string" then . else empty end
+  ' <<<"$json"
+}
+
+# Возвращает значения поля по одному на строку.
+# Поддерживает строку и JSON-массив строк (в env или structuredAttrs).
+# Отсутствующее/null/пустой список/пустая строка -> нет вывода.
+get_drv_field_values() {
+  local json="$1" drv="$2" key="$3"
+  jq -r --arg drv_name "${drv##*/}" --arg k "$key" '
+    (.derivations // .) as $all
+    | ($all[$drv_name] // ($all | to_entries[0].value) // {}) as $d
+    | ($d.env // {}) as $env
+    | (if ($env.__json? | type) == "string" then (try ($env.__json | fromjson) catch {}) else {} end) as $structured
+    | (if $env | has($k) then $env[$k]
+       elif $structured | has($k) then $structured[$k]
+       else null end) as $v
+    | if ($v | type) == "string" then
+        ($v | split("[[:space:]]+"; "g")[]? | select(. != ""))
+      elif ($v | type) == "array" then
+        $v[]? | select(type == "string" and . != "")
+      else
+        empty
+      end
   ' <<<"$json"
 }
 
@@ -184,12 +238,16 @@ get_drv_input_srcs() {
   jq -r --arg drv_name "${drv##*/}" '
     (.derivations // .) as $all
     | ($all[$drv_name] // ($all | to_entries[0].value) // {})
-    | (.inputSrcs // [])[]
+    | (.inputSrcs // [])[]?
+    | select(type == "string" and . != "")
   ' <<<"$json"
 }
 
+UNPACK_SKIP_MSG=""
+
 unpack_one() {
   local src="$1" dest="$2" kind base out
+  UNPACK_SKIP_MSG=""
   mkdir -p "$dest"
 
   if [[ -d "$src" ]]; then
@@ -197,7 +255,7 @@ unpack_one() {
     return 0
   fi
   if [[ ! -f "$src" ]]; then
-    info "Источник не найден или не является обычным файлом: $src"
+    UNPACK_SKIP_MSG="источник не найден или не является обычным файлом: $src"
     return 2
   fi
 
@@ -245,13 +303,13 @@ unpack_one() {
           out="${base%.zst}"; [[ "$out" != "$base" ]] || out="decompressed-$base"
           zstd -q -d -c -- "$src" > "$dest/$out"
         else
-          info "zstd-файл пропущен: zstd отсутствует."
+          UNPACK_SKIP_MSG="zstd-файл пропущен: zstd отсутствует."
           return 2
         fi
       fi
       ;;
     *"RPM"*|*"Microsoft Cabinet"*|*"7-zip archive"*|*"RAR archive"*)
-      info "Формат не поддерживается: $base ($kind)"
+      UNPACK_SKIP_MSG="формат не поддерживается: $base ($kind)"
       return 2
       ;;
     *)
@@ -357,24 +415,29 @@ for pname in "${PKGS[@]}"; do
     continue
   }
 
-  src="$(get_drv_field "$env_json" "$drv" src)"
-  srcs="$(get_drv_field "$env_json" "$drv" srcs)"
   install_phase="$(get_drv_field "$env_json" "$drv" installPhase)"
 
-  # Поддерживаем src/srcs. Пути Nix store не содержат пробелов.
+  # Поддерживаем src/srcs (строка или JSON-массив строк, в т.ч. structuredAttrs).
   sources=()
-  [[ -n "$src" ]] && sources+=("$src")
-  if [[ -n "$srcs" ]]; then
-    while IFS= read -r s; do
-      [[ -n "$s" ]] && sources+=("$s")
-    done < <(tr ' ' '\n' <<<"$srcs")
-  fi
+  source_origins=()
+  while IFS= read -r s; do
+    [[ -n "$s" ]] || continue
+    sources+=("$s")
+    source_origins+=("src")
+  done < <(get_drv_field_values "$env_json" "$drv" src)
+  while IFS= read -r s; do
+    [[ -n "$s" ]] || continue
+    sources+=("$s")
+    source_origins+=("srcs")
+  done < <(get_drv_field_values "$env_json" "$drv" srcs)
 
   # Резервный вариант: inputSrcs — входные источники derivation, но не
   # каждый элемент обязательно является основным архивом src.
   if (( ${#sources[@]} == 0 )); then
     while IFS= read -r s; do
-      [[ -n "$s" ]] && sources+=("$s")
+      [[ -n "$s" ]] || continue
+      sources+=("$s")
+      source_origins+=("inputSrcs")
     done < <(get_drv_input_srcs "$env_json" "$drv")
     if (( ${#sources[@]} )); then
       info "$pname: src/srcs не найдены в env; анализируются inputSrcs как кандидаты."
@@ -385,16 +448,28 @@ for pname in "${PKGS[@]}"; do
     info "$pname: в derivation не найдены src/srcs и inputSrcs."
   else
     src_index=0
-    for source in "${sources[@]}"; do
+    for i in "${!sources[@]}"; do
+      source="${sources[$i]}"
+      origin="${source_origins[$i]:-unknown}"
       src_index=$((src_index + 1))
-      # При --fetch строим только атрибут src пакета, не сам пакет.
+      # --fetch поддерживается только для однозначного одиночного src.
+      # Для srcs/multiple/inputSrcs/неоднозначных случаев не строим неверный атрибут.
       if [[ ! -e "$source" && "$FETCH" -eq 1 ]]; then
-        printf '  Получение source %d через nix build...\n' "$src_index"
-        fetched="$(nix build "$attr.src" --no-link --no-substitute --print-out-paths 2>/dev/null | tail -n1 || true)"
-        [[ -n "$fetched" && -e "$fetched" ]] && source="$fetched"
+        if [[ "$origin" == "src" && ${#sources[@]} -eq 1 ]]; then
+          printf '  Получение source %d через nix build %s.src...\n' "$src_index" "$attr"
+          fetched="$(nix build "$attr.src" --no-link --no-substitute --print-out-paths 2>/dev/null | tail -n1 || true)"
+          [[ -n "$fetched" && -e "$fetched" ]] && source="$fetched"
+        else
+          skip "$pname: source#$src_index ($origin) недоступен локально; --fetch поддерживается только для одиночного src, этот вариант пропущен."
+          continue
+        fi
       fi
       if [[ ! -e "$source" ]]; then
-        skip "$pname: source недоступен локально: $source (для получения укажи --fetch)."
+        if [[ "$FETCH" -eq 1 && "$origin" == "src" && ${#sources[@]} -eq 1 ]]; then
+          skip "$pname: source#$src_index ($origin) недоступен локально после попытки --fetch: $source"
+        else
+          skip "$pname: source#$src_index ($origin) недоступен локально: $source (для одиночного src можно указать --fetch)."
+        fi
         continue
       fi
 
@@ -403,7 +478,11 @@ for pname in "${PKGS[@]}"; do
       if unpack_one "$source" "$source_dir"; then
         audit_tree "$source_dir" "$pname source#$src_index"
       else
-        skip "$pname: source#$src_index не удалось распаковать."
+        if [[ -n "$UNPACK_SKIP_MSG" ]]; then
+          skip "$pname: source#$src_index $UNPACK_SKIP_MSG"
+        else
+          skip "$pname: source#$src_index не удалось распаковать."
+        fi
       fi
     done
   fi

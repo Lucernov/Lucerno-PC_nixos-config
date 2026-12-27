@@ -16,7 +16,29 @@ _:
         8766                                                    # DST Steam query
         27016                                                   # UDP Steam master server
       ];
-      allowPing = false;                                        # Не отвечать на ping (ICMP echo)
+      interfaces = {                                            # Точечные разрешения для LAN/VM (не открывать эти порты глобально/на amn0)
+        wlp2s0 = {                                              # Домашняя Wi-Fi сеть 192.168.0.0/24
+          allowedTCPPorts = [
+            445                                                 # Samba (SMB over TCP)
+            5357                                                # WSDD (Web Services Discovery HTTP)
+          ];
+          allowedUDPPorts = [
+            3702                                                # WSDD (WS-Discovery multicast/unicast)
+            5353                                                # Avahi (mDNS)
+          ];
+        };
+        virbr0 = {                                              # Локальная сеть виртуальных машин 192.168.122.0/24
+          allowedTCPPorts = [
+            445                                                 # Samba (SMB over TCP)
+            5357                                                # WSDD (Web Services Discovery HTTP)
+          ];
+          allowedUDPPorts = [
+            3702                                                # WSDD (WS-Discovery multicast/unicast)
+            5353                                                # Avahi (mDNS)
+          ];
+        };
+      };
+      allowPing = false;                                        # Не разрешать стандартное правило ответа на ping
       logRefusedConnections = false;                            # Не логировать отклонённые соединения
       logRefusedPackets = false;                                # Не логировать отклонённые пакеты
       checkReversePath = false;                                 # Отключить проверку reverse path

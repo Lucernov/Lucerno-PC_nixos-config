@@ -27,8 +27,10 @@ WORK_DIR=""
 ORIGINAL_WAS_SYMLINK=false
 ORIGINAL_LINK_TARGET=""
 ORIGINAL_MODE=""
+ORIGINAL_SECRET_MODE=""
 PREVIOUS_HEAD=""
 CREATED_COMMIT=""
+EXPECTED_SECRET_BLOB=""
 TRANSACTION_STARTED=false
 SECRET_REPLACED=false
 SYSTEM_SWITCHED=false
@@ -70,8 +72,9 @@ restore_config() {
 restore_secret() {
     [[ "$SECRET_REPLACED" == true ]] || return 0
     local secret_tmp
+    [[ -n "$ORIGINAL_SECRET_MODE" ]] || return 1
     secret_tmp=$(mktemp "${SECRET}.restore.XXXXXX") || return 1
-    if ! install -m 600 -- "$WORK_DIR/original.age" "$secret_tmp"; then
+    if ! install -m "$ORIGINAL_SECRET_MODE" -- "$WORK_DIR/original.age" "$secret_tmp"; then
         rm -f -- "$secret_tmp"
         return 1
     fi
@@ -82,17 +85,57 @@ restore_secret() {
     SECRET_REPLACED=false
 }
 
-rollback_git() {
-    [[ -n "$CREATED_COMMIT" ]] || return 0
-    local current_head
+git_state_is_safe_to_reset() {
+    # Разрешаем reset только если HEAD сдвинулся ровно на один коммит этой транзакции.
+    local current_head parent changed_paths head_blob
+    [[ -n "$PREVIOUS_HEAD" ]] || return 1
     current_head=$(git -C "$REPO" rev-parse HEAD) || return 1
+    [[ "$current_head" != "$PREVIOUS_HEAD" ]] || return 1
 
-    if [[ "$current_head" == "$CREATED_COMMIT" ]]; then
-        git -C "$REPO" reset --mixed "$PREVIOUS_HEAD"
-    else
-        log "⚠️ HEAD изменился после нашего коммита; автоматический Git rollback пропущен." >&2
+    if [[ -n "$CREATED_COMMIT" && "$current_head" != "$CREATED_COMMIT" ]]; then
         return 1
     fi
+
+    parent=$(git -C "$REPO" rev-parse "${current_head}^" 2>/dev/null) || return 1
+    [[ "$parent" == "$PREVIOUS_HEAD" ]] || return 1
+
+    changed_paths=$(git -C "$REPO" diff-tree --no-commit-id --name-only -r "$current_head" --) || return 1
+    [[ "$changed_paths" == "secrets/amneziavpn-conf.age" ]] || return 1
+
+    [[ -n "$EXPECTED_SECRET_BLOB" ]] || return 1
+    head_blob=$(git -C "$REPO" rev-parse "${current_head}:secrets/amneziavpn-conf.age" 2>/dev/null) || return 1
+    [[ "$head_blob" == "$EXPECTED_SECRET_BLOB" ]] || return 1
+
+    return 0
+}
+
+rollback_git() {
+    local current_head
+    [[ -n "$PREVIOUS_HEAD" ]] || return 0
+
+    current_head=$(git -C "$REPO" rev-parse HEAD) || {
+        log "❌ Не удалось определить текущий Git HEAD для rollback." >&2
+        return 1
+    }
+
+    if [[ "$current_head" == "$PREVIOUS_HEAD" ]]; then
+        CREATED_COMMIT=""
+        return 0
+    fi
+
+    # HEAD изменился относительно PREVIOUS_HEAD. Сбрасываем только однозначно наш коммит.
+    if git_state_is_safe_to_reset; then
+        git -C "$REPO" reset --mixed "$PREVIOUS_HEAD" || {
+            log "❌ Не удалось выполнить безопасный reset к $PREVIOUS_HEAD." >&2
+            return 1
+        }
+        CREATED_COMMIT=""
+        return 0
+    fi
+
+    log "⚠️ HEAD изменился относительно предыдущего состояния, но автоматический reset небезопасен или неоднозначен." >&2
+    log "   Требуется ручная проверка Git-истории и secrets/amneziavpn-conf.age." >&2
+    return 1
 }
 
 cleanup() {
@@ -103,19 +146,49 @@ cleanup() {
         log ""
         log "⚠️ Ошибка до подтверждённого успешного switch. Восстанавливаю исходное состояние..."
 
-        if ! restore_secret; then
-            log "❌ Не удалось восстановить прежний .age: $SECRET" >&2
-            RESTORE_FAILED=true
+        local current_head=""
+        local head_moved=false
+        local head_state_known=false
+        if [[ -z "$PREVIOUS_HEAD" ]]; then
+            head_state_known=true
+        elif current_head=$(git -C "$REPO" rev-parse HEAD 2>/dev/null); then
+            head_state_known=true
+            if [[ "$current_head" != "$PREVIOUS_HEAD" ]]; then
+                head_moved=true
+            fi
         fi
 
-        if ! rollback_git; then
-            log "❌ Не удалось автоматически откатить созданный Git-коммит." >&2
+        if [[ "$head_state_known" != true ]]; then
+            log "❌ Не удалось однозначно определить состояние Git HEAD; .age и Git оставлены без автоматического отката." >&2
             RESTORE_FAILED=true
-        elif [[ -z "$CREATED_COMMIT" && "$TRANSACTION_STARTED" == true ]]; then
-            # До начала транзакции проверено, что этот путь не имел staged-изменений.
-            if ! git -C "$REPO" restore --staged -- secrets/amneziavpn-conf.age; then
-                log "❌ Не удалось очистить staged-состояние секрета." >&2
+        elif [[ "$head_moved" == true ]]; then
+            # HEAD изменился: сначала решаем вопрос с Git, чтобы не усиливать рассогласование.
+            if rollback_git; then
+                if ! restore_secret; then
+                    log "❌ Не удалось восстановить прежний .age после rollback Git: $SECRET" >&2
+                    RESTORE_FAILED=true
+                fi
+            else
+                log "❌ Автоматический Git rollback не выполнен; .age и Git оставлены без дополнительных изменений." >&2
+                log "   Нужна ручная проверка состояния HEAD и secrets/amneziavpn-conf.age." >&2
                 RESTORE_FAILED=true
+            fi
+        else
+            # Коммит этой транзакции не подтверждён: безопасно вернуть файл и снять staged.
+            if ! restore_secret; then
+                log "❌ Не удалось восстановить прежний .age: $SECRET" >&2
+                RESTORE_FAILED=true
+            fi
+
+            if [[ "$TRANSACTION_STARTED" == true ]] && \
+               git -C "$REPO" diff --cached --quiet -- secrets/amneziavpn-conf.age 2>/dev/null; then
+                :
+            elif [[ "$TRANSACTION_STARTED" == true ]]; then
+                # До начала транзакции проверено, что этот путь не имел staged-изменений.
+                if ! git -C "$REPO" restore --staged -- secrets/amneziavpn-conf.age; then
+                    log "❌ Не удалось очистить staged-состояние секрета." >&2
+                    RESTORE_FAILED=true
+                fi
             fi
         fi
 
@@ -193,6 +266,8 @@ fi
 
 cp -L -- "$CONF" "$WORK_DIR/original.conf" ||
     die "Не удалось сохранить исходный конфиг."
+ORIGINAL_SECRET_MODE=$(stat -c '%a' -- "$SECRET") ||
+    die "Не удалось прочитать права исходного .age: $SECRET"
 cp -- "$SECRET" "$WORK_DIR/original.age" ||
     die "Не удалось сохранить исходный .age."
 chmod 600 "$WORK_DIR/original.conf" "$WORK_DIR/original.age"
@@ -256,12 +331,18 @@ log "✓ Шифрование и обратная расшифровка про�
 
 # ---------- Атомарная установка проверенного секрета ----------
 log "📦 Атомарно устанавливаю проверенный секрет..."
+[[ -n "$ORIGINAL_SECRET_MODE" ]] || die "Не сохранён исходный режим .age."
+chmod -- "$ORIGINAL_SECRET_MODE" "$CANDIDATE" ||
+    die "Не удалось установить исходные права на новый .age."
 SECRET_REPLACED=true
 mv -fT -- "$CANDIDATE" "$SECRET"
 CANDIDATE=""
 
 # ---------- Коммит только нужного файла ----------
 log "📝 Коммичу только secrets/amneziavpn-conf.age..."
+EXPECTED_SECRET_BLOB=$(git -C "$REPO" hash-object -- "$SECRET") ||
+    die "Не удалось вычислить Git blob id для нового .age; commit отменён."
+[[ -n "$EXPECTED_SECRET_BLOB" ]] || die "Пустой Git blob id для нового .age; commit отменён."
 git -C "$REPO" add -- secrets/amneziavpn-conf.age
 
 COMMIT_MSG="chore(secrets): update AmneziaVPN config $(date '+%Y-%m-%d %H:%M:%S')"
@@ -283,8 +364,10 @@ fi
 # ---------- Пересборка/активация ----------
 log ""
 log "🔨 Пересобираю систему..."
-nh os switch ".#$HOST" ||
-    die "nh os switch завершился с ошибкой. Скрипт попробует восстановить файлы и Git."
+(
+    cd "$REPO" &&
+    nh os switch ".#$HOST"
+) || die "nh os switch завершился с ошибкой. Скрипт попробует восстановить файлы и Git."
 
 # С этого момента система уже переключена: не откатываем новый секрет автоматически.
 SYSTEM_SWITCHED=true
@@ -299,10 +382,10 @@ if [[ ! -L "$CONF" ]]; then
     link_tmp="${CONF}.restore.$$"
     rm -f -- "$link_tmp"
     if ln -s -- "$EXPECTED_AGE_PATH" "$link_tmp" && mv -Tf -- "$link_tmp" "$CONF"; then
-        log "✓ Симлинк создан. Проверь доступность /run/agenix/amneziavpn-conf."
+        log "✓ Симлинк создан."
     else
         rm -f -- "$link_tmp"
-        log "❗ Не удалось восстановить симлинк автоматически: $CONF" >&2
+        log "❌ Не удалось восстановить симлинк автоматически: $CONF" >&2
     fi
 elif [[ "$(readlink -- "$CONF")" != "$EXPECTED_AGE_PATH" ]]; then
     log "⚠️ Симлинк указывает не на ожидаемый путь. Исправляю его на $EXPECTED_AGE_PATH."
@@ -312,16 +395,39 @@ elif [[ "$(readlink -- "$CONF")" != "$EXPECTED_AGE_PATH" ]]; then
         log "✓ Цель симлинка исправлена."
     else
         rm -f -- "$link_tmp"
-        log "❗ Не удалось исправить цель симлинка автоматически." >&2
+        log "❌ Не удалось исправить цель симлинка автоматически." >&2
     fi
 fi
 
-if [[ -L "$CONF" && -r "$CONF" ]] && cmp -s -- "$WORK_DIR/new.conf" "$CONF"; then
-    log "✓ Симлинк восстановлен, новый секрет доступен и совпадает с импортированным конфигом."
-else
-    log "⚠️ Switch завершился успешно, но проверить новый конфиг через симлинк не удалось."
-    log "Проверь agenix и файл $EXPECTED_AGE_PATH вручную."
+if [[ ! -L "$CONF" ]]; then
+    log "❌ После switch конфиг не является симлинком: $CONF" >&2
+    log "   Switch уже выполнен; автоматический rollback Git/.age/системы не выполняется." >&2
+    log "   Проверь $EXPECTED_AGE_PATH и симлинк вручную." >&2
+    exit 1
 fi
+
+if [[ "$(readlink -- "$CONF")" != "$EXPECTED_AGE_PATH" ]]; then
+    log "❌ Симлинк указывает не на ожидаемый путь: $(readlink -- "$CONF")" >&2
+    log "   Ожидался: $EXPECTED_AGE_PATH" >&2
+    log "   Switch уже выполнен; автоматический rollback Git/.age/системы не выполняется." >&2
+    exit 1
+fi
+
+if [[ ! -r "$CONF" ]]; then
+    log "❌ Симлинк существует, но новый секрет недоступен для чтения: $CONF" >&2
+    log "   Switch уже выполнен; автоматический rollback Git/.age/системы не выполняется." >&2
+    log "   Проверь agenix и $EXPECTED_AGE_PATH вручную." >&2
+    exit 1
+fi
+
+if ! cmp -s -- "$WORK_DIR/new.conf" "$CONF"; then
+    log "❌ Новый секрет через симлинк не совпадает с импортированным конфигом." >&2
+    log "   Switch уже выполнен; автоматический rollback Git/.age/системы не выполняется." >&2
+    log "   Проверь agenix и $EXPECTED_AGE_PATH вручную." >&2
+    exit 1
+fi
+
+log "✓ Симлинк восстановлен, новый секрет доступен и совпадает с импортированным конфигом."
 
 # ---------- Push после успешной активации ----------
 log "🚀 Отправляю локальный коммит в remote..."

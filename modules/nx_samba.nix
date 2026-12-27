@@ -17,7 +17,7 @@
     # ========== Samba (SMB) ==========
     samba = {
       enable          = true;                                     # Включить сервер Samba
-      openFirewall    = true;                                     # Открыть порты 139, 445 в файерволе
+      openFirewall    = false;                                    # Порты 139/445 открываются точечно в nx_nftables.nix (wlp2s0, virbr0)
       nmbd.enable     = false;                                    # Отключить демон NetBIOS (nmbd)
       winbindd.enable = false;                                    # Отключить интеграцию в AD Windows
       settings = {
@@ -27,9 +27,8 @@
           "server string"   = myLib.hostName;                     # Описание сервера в сети
           "netbios name"    = myLib.hostName;                     # Имя сервера в NetBIOS
           "security"        = "user";                             # Аутентификация через системных пользователей
-          # ⚠️ Samba 139/445 НИКОГДА не выставлять в интернет.
-          # Домашняя сеть — единственное допустимое место.
-          "hosts allow"     = "127.0.0.1 localhost ${config.my.lan.sambaAllow}"; # Разрешить только локальную сеть
+          # ⚠️ Samba 445 НИКОГДА не выставлять в интернет. Домашняя сеть — единственное допустимое место
+          "hosts allow"     = "127.0.0.1 localhost ${config.my.lan.sambaAllow} 192.168.122."; # Разрешить домашнюю LAN и сеть VM (virbr0)
           "guest account"   = "nobody";                           # Системный аккаунт для гостей
           "map to guest"    = "bad user";                         # Неопознанные пользователи → гости
         };
@@ -49,17 +48,26 @@
     # ========== WSDD — обнаружение в сети Windows ==========
     samba-wsdd = {
       enable       = true;                                        # Включить службу WSDD
-      openFirewall = true;                                        # Открыть порт 3702 (UDP)
+      openFirewall = false;                                       # Порты 3702/5357 открываются точечно в nx_nftables.nix (wlp2s0, virbr0)
+      extraOptions = [                                            # Ограничить WSDD интерфейсами LAN/VM; --shortlog сохраняем
+        "--shortlog"
+        "--interface" "wlp2s0"
+        "--interface" "virbr0"
+      ];
     };
 
     # ========== Avahi — обнаружение в macOS / Linux (Bonjour) ==========
     avahi = {
-      enable   = true;                                            # Включить сервис Avahi (Zeroconf)
+      enable = true;                                              # Включить сервис Avahi (Zeroconf)
+      openFirewall = false;                                       # Порт 5353 открывается точечно в nx_nftables.nix
       nssmdns4 = true;                                            # Поддержка .local доменов в NSS
-      settings.publish = {
-        disable-publishing = false;                               # Публиковать службы
-        disable-user-service-publishing = false;                  # Публиковать пользовательские .service файлы
-        publish-addresses = true;                                 # побочный эффект userServices = true (анонс IP-адресов)
+      settings = {
+        server.allow-interfaces = [ "wlp2s0" "virbr0" ];          # Только LAN и VM
+        publish = {
+          disable-publishing = false;                             # Публиковать службы
+          disable-user-service-publishing = false;                # Публиковать пользовательские .service файлы
+          publish-addresses = true;                               # Публиковать IP-адреса
+        };
       };
     };
 

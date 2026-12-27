@@ -56,11 +56,19 @@ cd "$REPO_ROOT" || { echo "❌ Не могу перейти в $REPO_ROOT"; exit
 VERSIONS_FILE="$REPO_ROOT/pkgs/versions.nix"
 [[ -f "$VERSIONS_FILE" ]] || { echo "❌ Не найден $VERSIONS_FILE"; exit 1; }
 
-for cmd in curl jq nix git; do
+for cmd in curl jq nix git nix-update nix-instantiate xxd base64; do
   command -v "$cmd" &>/dev/null || { echo "❌ Нет '$cmd'"; exit 1; }
 done
 
 declare -a OK=() FAIL=() SKIP=()
+
+# Общие таймауты curl (connect / общий). HTTP-ошибки считаются ошибкой там,
+# где используется -f; сетевые таймауты не должны вешать скрипт.
+CURL_CONNECT_TIMEOUT=10
+CURL_MAX_TIME=60
+curl_net() {
+  curl --connect-timeout "$CURL_CONNECT_TIMEOUT" --max-time "$CURL_MAX_TIME" "$@"
+}
 
 # ---------- GITHUB_TOKEN ----------
 TOKEN=$(grep -oE '(ghp_[A-Za-z0-9]+|github_pat_[A-Za-z0-9_]+)' /run/agenix/github-token 2>/dev/null | head -1 || true)
@@ -72,6 +80,53 @@ else
 fi
 
 # ================================================================
+#  PREFLIGHT (до любых мутаций)
+# ================================================================
+# Не требуем чистоты всего репозитория: проверяем только файлы, которые
+# этот скрипт может изменить.
+git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || {
+  echo "❌ $REPO_ROOT не является Git-репозиторием" >&2
+  exit 1
+}
+
+[[ -r "$VERSIONS_FILE" && -w "$VERSIONS_FILE" ]] || {
+  echo "❌ $VERSIONS_FILE недоступен для чтения/записи" >&2
+  exit 1
+}
+
+VERSIONS_REL="${VERSIONS_FILE#"$REPO_ROOT"/}"
+if [[ -n "$(git -C "$REPO_ROOT" status --porcelain -- "$VERSIONS_REL" 2>/dev/null)" ]]; then
+  echo "❌ $VERSIONS_REL уже имеет локальные изменения (staged/unstaged/untracked)." >&2
+  echo "   Скрипт не будет перезаписывать его поверх чужих правок." >&2
+  exit 1
+fi
+
+# Целевые tracked-файлы пакетов, которые обрабатываются через nix-update.
+# Список фиксирован под текущую архитектуру скрипта.
+declare -a NIX_UPDATE_TARGET_FILES=(
+  "pkgs/pkg_je8086.nix"
+  "pkgs/pkg_ostirus.nix"
+  "pkgs/pkg_drumlabooh.nix"
+  "pkgs/pkg_drumlabooh-multi.nix"
+  "pkgs/pkg_pitchnet.nix"
+  "pkgs/pkg_tape-echo-2.nix"
+  "pkgs/pkg_music-pattern-generator.nix"
+  "pkgs/pkg_shortcircuit-xt.nix"
+  "pkgs/pkg_tdr-nova.nix"
+)
+
+for rel in "${NIX_UPDATE_TARGET_FILES[@]}"; do
+  local_path="$REPO_ROOT/$rel"
+  [[ -e "$local_path" ]] || { echo "❌ Целевой файл не найден: $rel" >&2; exit 1; }
+  [[ -w "$local_path" ]] || { echo "❌ Целевой файл недоступен для записи: $rel" >&2; exit 1; }
+  if [[ -n "$(git -C "$REPO_ROOT" status --porcelain -- "$rel" 2>/dev/null)" ]]; then
+    echo "❌ $rel уже имеет локальные изменения (staged/unstaged/untracked)." >&2
+    echo "   Скрипт не будет перезаписывать целевой pkg-файл поверх чужих правок." >&2
+    exit 1
+  fi
+done
+
+# ================================================================
 #  ХЕЛПЕРЫ (из update-aur-pkgs.sh)
 # ================================================================
 
@@ -81,6 +136,152 @@ esc() { printf '%s' "$1" | sed 's/[\\&]/\\&/g'; }
 get_field() { sed -n "/^  $2 *= *{/,/^  };/{ s/.*$3 *= *\"\([^\"]*\)\".*/\1/p }" "$1" | head -1; }
 set_field() { local s; s=$(esc "$4")
   sed -i "/^  $2 *= *{/,/^  };/ s${SEP}$3 *= *\"[^\"]*\";${SEP}$3 = \"${s}\";${SEP}" "$1"; }
+
+# ---------------- валидация внешних данных ----------------
+# Значения должны быть безопасны для Nix-строки "..." и для sed replacement.
+# Управляющие символы/переводы строк запрещены.
+has_unsafe_chars() {
+  local v="$1"
+  [[ "$v" == *$'\n'* || "$v" == *$'\r'* || "$v" == *$'\t'* ]] && return 0
+  [[ "$v" == *"$SEP"* ]] && return 0
+  # Запрещаем управляющие ASCII (0x00-0x1F, 0x7F)
+  if printf '%s' "$v" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+    return 0
+  fi
+  return 1
+}
+
+validate_version() {
+  local v="$1"
+  [[ -n "$v" ]] || return 1
+  has_unsafe_chars "$v" && return 1
+  # Не допускаем кавычку/обратный слэш/интерполяцию Nix ${ в строковом значении.
+  [[ "$v" == *'"'* || "$v" == *'\'* || "$v" == *'${'* ]] && return 1
+  # Разрешаем типичные символы версий/дат/коммитов, включая epoch (1:2.3.4-1).
+  # Формат: необязательный epoch <digits>:
+  #         затем сегмент, начинающийся с буквы/цифры,
+  #         затем безопасные символы версии.
+  [[ "$v" =~ ^([0-9]+:)?[A-Za-z0-9][A-Za-z0-9._+~-]*$ ]]
+}
+
+validate_url() {
+  local u="$1"
+  [[ -n "$u" ]] || return 1
+  has_unsafe_chars "$u" && return 1
+  [[ "$u" == *'"'* || "$u" == *'\'* || "$u" == *'${'* ]] && return 1
+  [[ "$u" =~ ^https?://[^[:space:]]+$ ]]
+}
+
+validate_sri_hash() {
+  local h="$1" algo b64 decoded_len expected_len
+  [[ -n "$h" ]] || return 1
+  has_unsafe_chars "$h" && return 1
+  [[ "$h" == *'"'* || "$h" == *'\'* || "$h" == *'${'* ]] && return 1
+  # SRI: <algo>-<base64>. Поддерживаем алгоритмы, реально используемые/допустимые
+  # для nix hash / fetchurl в текущей экосистеме.
+  [[ "$h" =~ ^(sha256|sha512|sha1)-([A-Za-z0-9+/]+={0,2})$ ]] || return 1
+  algo="${BASH_REMATCH[1]}"
+  b64="${BASH_REMATCH[2]}"
+  case "$algo" in
+    sha256) expected_len=32 ;;
+    sha512) expected_len=64 ;;
+    sha1)   expected_len=20 ;;
+    *) return 1 ;;
+  esac
+  # Проверяем корректность Base64 и реальную длину digest.
+  decoded_len=$(printf '%s' "$b64" | base64 -d 2>/dev/null | wc -c | tr -d ' ') || return 1
+  [[ "$decoded_len" == "$expected_len" ]]
+}
+
+# ---------------- безопасное обновление versions.nix ----------------
+CURRENT_VERSIONS_BACKUP=""
+CURRENT_VERSIONS_TMP=""
+
+cleanup_versions_tmp() {
+  # Удаляем только рабочий tmp. Backup удаляется отдельно и только после
+  # подтверждённого успеха или после успешного rollback.
+  if [[ -n "$CURRENT_VERSIONS_TMP" && -f "$CURRENT_VERSIONS_TMP" ]]; then
+    rm -f -- "$CURRENT_VERSIONS_TMP" || true
+  fi
+  CURRENT_VERSIONS_TMP=""
+}
+
+cleanup_versions_on_exit() {
+  cleanup_versions_tmp
+  # Backup намеренно НЕ удаляем автоматически: удаление разрешено только после
+  # подтверждённого успеха конкретной операции.
+  if [[ -n "$CURRENT_VERSIONS_BACKUP" && -f "$CURRENT_VERSIONS_BACKUP" ]]; then
+    echo "⚠️  Временная резервная копия осталась: $CURRENT_VERSIONS_BACKUP" >&2
+  fi
+}
+
+cleanup_versions_on_signal() {
+  cleanup_versions_tmp
+  if [[ -n "$CURRENT_VERSIONS_BACKUP" && -f "$CURRENT_VERSIONS_BACKUP" ]]; then
+    echo "⚠️  Прервано. Резервная копия сохранена: $CURRENT_VERSIONS_BACKUP" >&2
+  fi
+  exit 130
+}
+
+trap cleanup_versions_on_exit EXIT
+trap cleanup_versions_on_signal INT TERM
+
+copy_preserving_mode() {
+  local src="$1" dst="$2"
+  cp -- "$src" "$dst" || return 1
+  chmod --reference="$src" "$dst" 2>/dev/null || chmod "$(stat -c '%a' "$src")" "$dst" || return 1
+}
+
+atomic_replace_file() {
+  local tmp="$1" target="$2"
+  mv -f -- "$tmp" "$target"
+}
+
+count_field_in_block() {
+  local file="$1" name="$2" field="$3"
+  sed -n "/^  ${name} = {/,/^  };/{ /^[[:space:]]*${field} = \".*\";[[:space:]]*$/p; }" "$file" | wc -l | tr -d ' '
+}
+
+verify_versions_block() {
+  local file="$1" name="$2" version="$3" url="$4" hash="$5"
+  local cv cu ch nv nu nh
+  cv=$(get_field "$file" "$name" version)
+  cu=$(get_field "$file" "$name" url)
+  ch=$(get_field "$file" "$name" hash)
+  nv=$(count_field_in_block "$file" "$name" version)
+  nu=$(count_field_in_block "$file" "$name" url)
+  nh=$(count_field_in_block "$file" "$name" hash)
+
+  [[ "$nv" == "1" && "$nu" == "1" && "$nh" == "1" ]] || return 1
+  [[ "$cv" == "$version" && "$cu" == "$url" && "$ch" == "$hash" ]] || return 1
+  return 0
+}
+
+parse_nix_file() {
+  local file="$1"
+  nix-instantiate --parse "$file" >/dev/null 2>&1
+}
+
+restore_versions_from_backup() {
+  local backup="$1" target="$2"
+  local tmp_restore="" backup_mode target_mode
+  backup_mode=$(stat -c '%a' "$backup" 2>/dev/null) || return 1
+  tmp_restore=$(mktemp "${target}.restore.XXXXXX") || return 1
+  if ! copy_preserving_mode "$backup" "$tmp_restore"; then
+    rm -f -- "$tmp_restore" || true
+    return 1
+  fi
+  if ! atomic_replace_file "$tmp_restore" "$target"; then
+    rm -f -- "$tmp_restore" || true
+    return 1
+  fi
+  if ! cmp -s "$backup" "$target"; then
+    return 1
+  fi
+  target_mode=$(stat -c '%a' "$target" 2>/dev/null) || return 1
+  [[ "$backup_mode" == "$target_mode" ]] || return 1
+  return 0
+}
 
 # Первая группа захвата из HTML (perl-regex, \K и lookahead работают)
 html_match() { printf '%s' "$1" | tr '\n' ' ' | grep -oP "$2" | head -1 || true; }
@@ -132,7 +333,7 @@ prefetch_sha256() {  # url -> sha256-...
   rm -f "$err"; printf '%s' "$h"
 }
 
-remote_size() { curl -sfI "$1" | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}' || true; }
+remote_size() { curl_net -fsSI "$1" | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}' || true; }
 
 # ================================================================
 #  РЕЕСТР AUR / API / HTML
@@ -186,7 +387,7 @@ update_via_versions_nix() {
     # ---------- 1. version + url ----------
     version=""; url=""; fresh=0
     if [[ $mode == api ]]; then
-      json=$(curl -sf "$src") || json=""
+      json=$(curl_net -fsS "$src") || json=""
       [[ -n "$json" ]] || { echo "   ⚠️  API недоступен"
                             failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
       version=$(printf '%s' "$json" | jq -r "$f3 // empty")
@@ -194,7 +395,7 @@ update_via_versions_nix() {
       [[ -n "$version" ]] && fresh=1
       echo "   🌐 API: ${version:-?}"
     elif [[ $mode == html ]]; then
-      html=$(curl -sfL "$page") || html=""
+      html=$(curl_net -fsSL "$page") || html=""
       [[ -n "$html" ]] || { echo "   ⚠️  страница недоступна"
                             failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
       [[ -n "$f3" ]] && version=$(html_match "$html" "$f3")
@@ -202,7 +403,7 @@ update_via_versions_nix() {
       if [[ "$f4" == re:* ]]; then url=$(html_match "$html" "${f4#re:}"); else url="$f4"; fi
       echo "   🌐 страница: ${version:-?}"
     else
-      info=$(curl -sf "https://aur.archlinux.org/rpc/?v=5&type=info&arg[]=$src") || info=""
+      info=$(curl_net -fsS "https://aur.archlinux.org/rpc/?v=5&type=info&arg[]=$src") || info=""
       [[ -n "$info" ]] || { echo "   ⚠️  AUR недоступен"
                             failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
       raw=$(printf '%s' "$info" | jq -r '.results[0].Version // empty')
@@ -227,7 +428,7 @@ update_via_versions_nix() {
     hash=""
     # Дешёвый путь: хеш из PKGBUILD, без скачивания (только AUR + версионный URL)
     if [[ $mode == aur ]] && (( versioned )); then
-      if pb=$(curl -sf "https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=$base"); then
+      if pb=$(curl_net -fsS "https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=$base"); then
         if hs=$(extract_hash "$pb" "$f4") && [[ -n "$hs" ]]; then
           read -r algo hex <<< "$hs"
           hash=$(hex_to_sri "$algo" "$hex") || hash=""
@@ -246,6 +447,20 @@ update_via_versions_nix() {
       [[ -n "$hash" ]] || { echo "   ❌ хеш не получен"
                             failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue; }
       echo "   🔑 $hash"
+    fi
+
+    # ---------- 2.1. валидация внешних данных ----------
+    if ! validate_version "$version"; then
+      echo "   ❌ Некорректная версия (пустая/небезопасная): $version" >&2
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
+    fi
+    if ! validate_url "$url"; then
+      echo "   ❌ Некорректный URL (пустой/небезопасный): $url" >&2
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
+    fi
+    if ! validate_sri_hash "$hash"; then
+      echo "   ❌ Некорректный SRI hash (неподдерживаемый/небезопасный): $hash" >&2
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
     fi
 
     # ---------- 3. сравнение и запись ----------
@@ -268,18 +483,91 @@ update_via_versions_nix() {
     [[ "$cur_u" != "$url" ]]     && echo "   🔗 URL изменён"
     [[ "$cur_h" != "$hash" ]]    && echo "   🔑 хеш: ${cur_h:0:24}… → ${hash:0:24}…"
 
-    backup=$(mktemp); cp "$VERSIONS_FILE" "$backup"
-    set_field "$VERSIONS_FILE" "$nix_name" version "$version"
-    set_field "$VERSIONS_FILE" "$nix_name" url     "$url"
-    set_field "$VERSIONS_FILE" "$nix_name" hash    "$hash"
-    if [[ "$(get_field "$VERSIONS_FILE" "$nix_name" version)" != "$version" \
-       || "$(get_field "$VERSIONS_FILE" "$nix_name" url)"     != "$url" \
-       || "$(get_field "$VERSIONS_FILE" "$nix_name" hash)"    != "$hash" ]]; then
-      cp "$backup" "$VERSIONS_FILE"; rm -f "$backup"
-      echo "   ❌ запись не подтвердилась — откат"
+    # Безопасная схема записи: backup + tmp в каталоге versions.nix + проверки + atomic mv.
+    CURRENT_VERSIONS_BACKUP=""
+    CURRENT_VERSIONS_TMP=""
+
+    backup=$(mktemp "${VERSIONS_FILE}.backup.XXXXXX") || {
+      echo "   ❌ Не удалось создать backup для $nix_name — оригинал не изменён" >&2
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
+    }
+    CURRENT_VERSIONS_BACKUP="$backup"
+
+    if ! copy_preserving_mode "$VERSIONS_FILE" "$backup"; then
+      echo "   ❌ Не удалось скопировать $VERSIONS_FILE в backup — оригинал не изменён" >&2
+      rm -f -- "$backup" || true
+      CURRENT_VERSIONS_BACKUP=""
       failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
     fi
-    rm -f "$backup"; echo "   📝 записано и проверено"; updated=$((updated + 1))
+
+    tmp_versions=$(mktemp "${VERSIONS_FILE}.tmp.XXXXXX") || {
+      echo "   ❌ Не удалось создать временный файл — оригинал не изменён" >&2
+      rm -f -- "$backup" || true
+      CURRENT_VERSIONS_BACKUP=""
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
+    }
+    CURRENT_VERSIONS_TMP="$tmp_versions"
+
+    if ! copy_preserving_mode "$VERSIONS_FILE" "$tmp_versions"; then
+      echo "   ❌ Не удалось подготовить временный файл — оригинал не изменён" >&2
+      cleanup_versions_tmp
+      rm -f -- "$backup" || true
+      CURRENT_VERSIONS_BACKUP=""
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
+    fi
+
+    set_field "$tmp_versions" "$nix_name" version "$version"
+    set_field "$tmp_versions" "$nix_name" url     "$url"
+    set_field "$tmp_versions" "$nix_name" hash    "$hash"
+
+    if ! verify_versions_block "$tmp_versions" "$nix_name" "$version" "$url" "$hash"; then
+      echo "   ❌ Проверка полей во временном файле не прошла — оригинал не изменён" >&2
+      cleanup_versions_tmp
+      rm -f -- "$backup" || true
+      CURRENT_VERSIONS_BACKUP=""
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
+    fi
+
+    if ! parse_nix_file "$tmp_versions"; then
+      echo "   ❌ Проверка Nix-синтаксиса временного файла не прошла — оригинал не изменён" >&2
+      cleanup_versions_tmp
+      rm -f -- "$backup" || true
+      CURRENT_VERSIONS_BACKUP=""
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
+    fi
+
+    if ! atomic_replace_file "$tmp_versions" "$VERSIONS_FILE"; then
+      echo "   ❌ Не удалось атомарно заменить $VERSIONS_FILE — оригинал мог остаться прежним" >&2
+      cleanup_versions_tmp
+      rm -f -- "$backup" || true
+      CURRENT_VERSIONS_BACKUP=""
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
+    fi
+    CURRENT_VERSIONS_TMP=""
+
+    if ! verify_versions_block "$VERSIONS_FILE" "$nix_name" "$version" "$url" "$hash"; then
+      echo "   ❌ Post-check после замены не прошёл — пробую восстановление" >&2
+      if restore_versions_from_backup "$backup" "$VERSIONS_FILE"; then
+        if verify_versions_block "$VERSIONS_FILE" "$nix_name" "$cur_v" "$cur_u" "$cur_h"; then
+          echo "   ↩️  Оригинал восстановлен из backup" >&2
+          rm -f -- "$backup" || true
+          CURRENT_VERSIONS_BACKUP=""
+          failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
+        fi
+      fi
+      echo "   ❌ Восстановление не удалось. Backup сохранён: $backup" >&2
+      CURRENT_VERSIONS_BACKUP=""
+      failed=$((failed + 1)); FAILED_AUR+=("$nix_name"); continue
+    fi
+
+    if ! rm -f -- "$backup"; then
+      echo "   ⚠️  Обновление записано успешно, но не удалось удалить временный backup: $backup" >&2
+      echo "      Удалите его вручную после проверки." >&2
+      CURRENT_VERSIONS_BACKUP=""
+    else
+      CURRENT_VERSIONS_BACKUP=""
+    fi
+    echo "   📝 записано и проверено"; updated=$((updated + 1))
   done
 
   echo "🎉 AUR/HTML/API: обновлено $updated, провалено $failed"
@@ -342,16 +630,26 @@ if [[ -z "${GITHUB_TOKEN:-}" ]]; then
   echo "  ⏭️  shortcircuit-xt: нет GITHUB_TOKEN"
   SKIP+=("shortcircuit-xt")
 else
-  SC_URL=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" \
-    https://api.github.com/repos/surge-synthesizer/shortcircuit-xt/releases/tags/Nightly \
-    | grep -oE 'https://[^"]+shortcircuit-xt-linux-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-f0-9]{7}\.zip' \
-    | head -1 || true)
+  SC_API_JSON=""
+  if ! SC_API_JSON=$(curl_net -fsS -H "Authorization: Bearer $GITHUB_TOKEN" \
+    https://api.github.com/repos/surge-synthesizer/shortcircuit-xt/releases/tags/Nightly); then
+    SC_API_JSON=""
+  fi
+  SC_URL=""
+  if [[ -n "$SC_API_JSON" ]]; then
+    SC_URL=$(printf '%s' "$SC_API_JSON" \
+      | grep -oE 'https://[^"]+shortcircuit-xt-linux-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-f0-9]{7}\.zip' \
+      | head -1 || true)
+  fi
   if [[ -z "$SC_URL" ]]; then
-    echo "  ⚠️  shortcircuit-xt: URL не найден в Nightly (rate-limit? API сменил формат?)"
+    echo "  ⚠️  shortcircuit-xt: URL не найден в Nightly (HTTP-ошибка/rate-limit? API сменил формат?)"
     FAIL+=("shortcircuit-xt")
   else
     SC_VER=$(echo "$SC_URL" | sed -E 's/.*shortcircuit-xt-linux-(.*)\.zip/\1/')
-    if nix-update shortcircuit-xt --flake --url "$SC_URL" --version "$SC_VER"; then
+    if ! validate_url "$SC_URL" || ! validate_version "$SC_VER"; then
+      echo "  ⚠️  shortcircuit-xt: получены некорректные URL/version"
+      FAIL+=("shortcircuit-xt")
+    elif nix-update shortcircuit-xt --flake --url "$SC_URL" --version "$SC_VER"; then
       OK+=("shortcircuit-xt")
     else
       FAIL+=("shortcircuit-xt")
@@ -361,14 +659,24 @@ fi
 
 # tdr-nova — кастомный парсинг сайта
 echo "🔄 tdr-nova"
-TDR_VER=$(curl -s https://www.tokyodawn.net/tdr-nova/ \
-  | grep -oE 'Nova/[0-9]+\.[0-9]+\.[0-9]+/' | head -1 | cut -d'/' -f2 || true)
+TDR_HTML=""
+if ! TDR_HTML=$(curl_net -fsSL https://www.tokyodawn.net/tdr-nova/); then
+  TDR_HTML=""
+fi
+TDR_VER=""
+if [[ -n "$TDR_HTML" ]]; then
+  TDR_VER=$(printf '%s' "$TDR_HTML" \
+    | grep -oE 'Nova/[0-9]+\.[0-9]+\.[0-9]+/' | head -1 | cut -d'/' -f2 || true)
+fi
 if [[ -z "$TDR_VER" ]]; then
-  echo "  ⚠️  tdr-nova: версия не найдена на странице"
+  echo "  ⚠️  tdr-nova: версия не найдена на странице (или HTTP-ошибка/таймаут)"
   FAIL+=("tdr-nova")
 else
   TDR_URL="https://www.tokyodawn.net/labs/Nova/$TDR_VER/TDR%20Nova.tar.gz"
-  if nix-update tdr-nova --flake --url "$TDR_URL" --version "$TDR_VER"; then
+  if ! validate_version "$TDR_VER" || ! validate_url "$TDR_URL"; then
+    echo "  ⚠️  tdr-nova: получены некорректные URL/version"
+    FAIL+=("tdr-nova")
+  elif nix-update tdr-nova --flake --url "$TDR_URL" --version "$TDR_VER"; then
     OK+=("tdr-nova")
   else
     FAIL+=("tdr-nova")

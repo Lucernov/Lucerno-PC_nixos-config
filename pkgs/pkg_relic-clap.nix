@@ -1,4 +1,4 @@
-# pkgs/pkg_Relic.nix
+# pkgs/pkg_relic-clap.nix
 #
 # Relic Free Audio Plugin Suite — набор из 13 бесплатных CLAP-плагинов
 # (эмуляции классических компрессоров, эквалайзеров и предусилителей).
