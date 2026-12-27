@@ -92,6 +92,7 @@ in
     # ---------- OpenCode ----------
     (myLib.mkDir "${home}/.config/opencode")
     (myLib.mkDir "${home}/.config/opencode/plugins")
+    (myLib.mkLink "${home}/.config/opencode/skills" "${home}/${configDir}/dotfiles/config/opencode/skills")
     (myLib.mkLink "${home}/.config/opencode/opencode.json" "${home}/${configDir}/dotfiles/config/opencode/opencode.json")
     (myLib.mkLink "${home}/.config/opencode/AGENTS.md" "${home}/${configDir}/dotfiles/config/opencode/AGENTS.md")
     (myLib.mkLink "${home}/.config/opencode/plugins/nixos-helper.ts" "${home}/${configDir}/dotfiles/config/opencode/plugins/nixos-helper.ts")

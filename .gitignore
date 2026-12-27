@@ -49,6 +49,10 @@
 !/dotfiles/wallpapers/**/*
 !/dotfiles/config/
 /dotfiles/config/*
+!/dotfiles/config/opencode/
+/dotfiles/config/opencode/*
+!/dotfiles/config/opencode/skills/
+!/dotfiles/config/opencode/skills/**/*
 !/dotfiles/config/zsh/
 !/dotfiles/config/zsh/*
 !/dotfiles/config/yabridgectl/
