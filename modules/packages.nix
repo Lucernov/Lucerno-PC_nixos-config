@@ -245,6 +245,7 @@
     opencode                                                      # CLI/TUI ИИ-агент (аналог Claude Code): работает с GigaChat, локальными LLM и встроенными моделями v2.3.0 (с 2.6 был переход на раст)
     opencode-desktop                                              # GUI-версия OpenCode (Electron); тот же сервер и конфиг ~/.config/opencode
     deepseek-harness                                              # GUI ИИ-агент (аналог Claude Code)
+    linux-mcp                                                     # MCP-сервер мониторинга Linux (CPU/RAM/диск/сеть/процессы/Docker/systemd и т.д.) для AI-агентов, stdio
 
     # ВИРТУАЛКА
   # virtio-win                                                    # Драйверы VirtIO для Windows (не ISO, а папка с драйверами, подключается через CD-ROM как папка)

@@ -2,7 +2,7 @@
 # update-all-pkgs.sh — единый скрипт обновления пакетов.
 #
 # Часть 1: AUR / HTML / API → правит pkgs/versions.nix (9 пакетов).
-# Часть 2: nix-update     → правит pkgs/pkg_*.nix     (9 пакетов).
+# Часть 2: nix-update     → правит pkgs/pkg_*.nix     (10 пакетов).
 #
 # НЕ используем set -e: хотим продолжать после ошибок отдельных пакетов.
 # Критичные ошибки (нет файла, нет утилиты) → явный exit 1.
@@ -113,6 +113,7 @@ declare -a NIX_UPDATE_TARGET_FILES=(
   "pkgs/pkg_music-pattern-generator.nix"
   "pkgs/pkg_shortcircuit-xt.nix"
   "pkgs/pkg_tdr-nova.nix"
+  "pkgs/pkg_linux-mcp.nix"
 )
 
 for rel in "${NIX_UPDATE_TARGET_FILES[@]}"; do
@@ -623,6 +624,7 @@ run_pkg drumlabooh-multi --override-filename pkgs/pkg_drumlabooh-multi.nix
 run_pkg pitchnet
 run_pkg tape-echo-2 --version-regex 'tape-echo-2-v(.*)'
 run_pkg music-pattern-generator --version-regex 'v(.*)'
+run_pkg linux-mcp
 
 # shortcircuit-xt — кастомная логика через GitHub API
 echo "🔄 shortcircuit-xt"
